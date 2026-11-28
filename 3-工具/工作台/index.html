@@ -1456,6 +1456,83 @@ video { width: 100%; background: #000; border-radius: 12px; max-height: 420px; b
 .mstep.done { color: #6ee7b7; border-color: rgba(52, 211, 153, 0.24); background: rgba(52, 211, 153, 0.08); }
 .mstep.now { color: #ffffff; font-weight: 600; border-color: rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.18); }
 
+/* 统一 5 步流线进度条与脉动视觉引导 */
+@keyframes ctaPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.42), 0 8px 22px rgba(0, 0, 0, 0.35); }
+  50% { box-shadow: 0 0 0 6px rgba(56, 189, 248, 0), 0 8px 26px rgba(56, 189, 248, 0.28); }
+}
+.cta-pulse { animation: ctaPulse 2.1s ease-in-out infinite; }
+.stepper-5 {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding-top: 4px;
+}
+.st-item {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+.st-item:last-child { flex: none; }
+.st-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  transition: all 180ms;
+}
+.st-node.done { color: #6ee7b7; border-color: rgba(52, 211, 153, 0.26); background: rgba(52, 211, 153, 0.08); }
+.st-node.now { color: #ffffff; font-weight: 600; border-color: rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.16); }
+.st-node.err { color: #fca5a5; font-weight: 600; border-color: rgba(248, 113, 113, 0.55); background: rgba(248, 113, 113, 0.15); }
+.st-line {
+  flex: 1;
+  height: 1.5px;
+  margin: 0 6px;
+  background: rgba(255, 255, 255, 0.09);
+  min-width: 10px;
+}
+.st-line.done { background: rgba(52, 211, 153, 0.45); }
+
+/* 发布/浏览器弹窗 2 步视觉动作引导卡 */
+.guide-steps { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 12px; }
+.guide-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border-subtle);
+}
+.guide-card.hi {
+  background: rgba(56, 189, 248, 0.08);
+  border-color: rgba(56, 189, 248, 0.36);
+}
+.guide-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.guide-idx {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+}
+.guide-title { font-size: 13.5px; font-weight: 600; color: #ffffff; }
+.guide-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
 /* 在线封面工坊编辑器 (Cover Studio) */
 .cs-mode-tabs {
   display: inline-flex;
@@ -1783,7 +1860,7 @@ const PHASES = [
 ];
 const STUDIO_GATES = [
   { col: "pick", title: "挑片段", desc: "勾出值得剪的高光片段", color: "c-cyan", cta: "去挑片" },
-  { col: "review", title: "看成片", desc: "预览竖屏成片，通过或打回", color: "c-violet", cta: "去看片" },
+  { col: "review", title: "看成片", desc: "预览成片，通过或打回", color: "c-violet", cta: "去看片" },
   { col: "coverpick", title: "选封面", desc: "三张候选封面挑最吸睛的", color: "c-amber", cta: "选封面" },
   { col: "auth", title: "确认发布", desc: "核对标题，一键排期定时", color: "c-emerald", cta: "去发布" }
 ];
@@ -2112,33 +2189,38 @@ function board() {
   const liveLine = (L && L.在干活)
     ? (L.实时进度 || ((L.最近几步 && L.最近几步.length) ? L.最近几步[L.最近几步.length - 1].内容 : `正在处理 ${(L.对象 || []).join("、") || "当前视频"}…`))
     : "正在启动本机任务脚本与模型引擎，请稍候…";
-  const stepOrder = [
-    ["0-整理", "整理归档"],
-    ["1-复盘选片", "转写与选片"],
-    ["2-剪辑", "竖屏剪辑"],
-    ["4-文案", "文案与封面"],
-    ["6-发布", "定时发布"]
-  ];
+  // 统一 5 步核心流程（运行态与待拍板态完全一致，兼顾横竖屏）
+  const UNIFIED_STEPS = ["整理", "转写选片", "剪辑成片", "文案封面", "定时发布"];
+  const stageToIdx = { "0-整理": 0, "1-复盘选片": 1, "2-剪辑": 2, "4-文案": 3, "5-封面": 3, "6-发布": 4, "7-数据复盘": 4 };
+  const colToIdx = { inbox: 0, sort: 0, recap: 1, pick: 1, cut: 2, review: 2, copy: 3, cover: 3, coverpick: 3, auth: 4, pub: 4, data: 4 };
+  const renderStepper5 = (nowIdx, isErr = false, isBusy = false) => `
+    <div class="stepper-5">
+      ${UNIFIED_STEPS.map((nm, i) => {
+        const done = i < nowIdx;
+        const now = i === nowIdx;
+        const cls = done ? "done" : now ? (isErr ? "err" : "now") : "";
+        return `<div class="st-item">
+          <span class="st-node ${cls}">${now && isBusy ? '<span class="dot busy"></span>' : done ? "✓ " : now ? "● " : ""}${esc(nm)}</span>
+          ${i < UNIFIED_STEPS.length - 1 ? `<span class="st-line ${done ? "done" : ""}"></span>` : ""}
+        </div>`;
+      }).join("")}
+    </div>`;
 
-  // 挑出此刻最优先需要用户处理的焦点任务（优先人类关卡：确认发布 > 选封面 > 看成片 > 挑片段 > 需处理）
+  const activeStepIdx = stageToIdx[activeStage] ?? 0;
+
+  // 挑出此刻最优先需要用户处理的焦点任务
   const gateRank = { auth: 1, coverpick: 2, review: 3, pick: 4 };
   const focusItem = mine.length
     ? [...mine].sort((a, b) => ((a.state === "me" ? gateRank[a.col] || 5 : 9) - (b.state === "me" ? gateRank[b.col] || 5 : 9)))[0]
     : null;
-  const fullChain = ["整理", "转写选片", "挑片段", "剪辑成片", "看成片", "文案&封面", "选封面", "确认发布"];
-  const colToChainIdx = { inbox: 0, sort: 0, recap: 1, pick: 2, cut: 3, review: 4, copy: 5, cover: 5, coverpick: 6, auth: 7, pub: 8, data: 8 };
-  const focusStepIdx = focusItem ? (colToChainIdx[focusItem.col] ?? 1) : 0;
-  const focusGuide = {
-    pick: { done: "AI 已完成转写并拆出高光候选", next: "勾选想剪的片段并确认，AI 将自动执行竖屏精剪", cta: "立即去挑片段 →" },
-    review: { done: "AI 已完成竖屏精剪与字幕包装", next: "预览成片点「通过」，通过后 AI 将自动撰写爆款文案并生成封面", cta: "立即去看成片 →" },
-    coverpick: { done: "AI 已写好标题文案并生成 3 张候选封面", next: "选一张封面（或在封面工坊改字/换比例/裁剪），选定后进入最终定时发布", cta: "立即去选封面 →" },
-    auth: { done: "成片、文案与横竖版封面已全部就绪", next: "核对标题并点击确认，系统将设为定时发布（绝不立即发）", cta: "立即确认发布 →" }
+  const focusStepIdx = focusItem ? (colToIdx[focusItem.col] ?? 1) : 0;
+  const focusCtaMap = {
+    pick: "去挑片段 →",
+    review: "去看成片 →",
+    coverpick: "去选封面 →",
+    auth: "确认发布 →"
   };
-  const focusMeta = focusItem
-    ? (focusItem.state === "err"
-        ? { done: "上一环节未达标或中断", next: "点开可查看具体原因，支持重试、放弃或直接从 SQLite 移除", cta: "立即去处理 →" }
-        : (focusGuide[focusItem.col] || { done: "上一环节已完成", next: "点开完成本步审核即可自动推进到下一阶段", cta: "立即处理 →" }))
-    : null;
+  const focusCta = focusItem ? (focusItem.state === "err" ? "立即处理 →" : (focusCtaMap[focusItem.col] || "去处理 →")) : "";
   const focusThumb = focusItem
     ? ((focusItem.type === "clip" && ((focusItem.k.封面候选 && focusItem.k.封面候选[0] && file(focusItem.k.封面候选[0])) || focusItem.k.视频缩略图))
       || (focusItem.type === "source" && focusItem.s.视频缩略图) || "")
@@ -2149,35 +2231,36 @@ function board() {
     : busyNow
     ? activeDesc
     : inboxN
-    ? `发现 ${inboxN} 个新录像可开始处理`
+    ? `已导入 ${inboxN} 个视频`
     : nextAi
-    ? `轮到 AI 自动执行：${nextAi.说明}`
-    : "导入原始长录像开始创作";
+    ? `待执行：${nextAi.说明}`
+    : "拖入或选择视频开始创作";
 
   const dockSummary = busyNow
-    ? `正在本机后台处理 ${(L && L.对象 && L.对象[0]) || "当前视频"}，完成后会自动通知你并切换到下一步。`
+    ? `${(L && L.对象 && L.对象[0]) || "处理中"}`
     : inboxN
-    ? `视频已进入本地「待加工」目录，点击右侧「立即运行 AI 处理」即可开始无损整理与语音转写。`
+    ? "点击右侧按钮立即启动 AI 处理"
     : nextAi
-    ? `你的上一步拍板已生效！点击右侧白色主按钮，AI 将自动执行「${esc(nextAi.说明)}」（对象：${esc((nextAi.对象 || []).join("、"))}）。`
-    : `支持拖拽视频、点击选择，或在访达复制视频后直接按 <span class="kbd">⌘V</span> 粘贴进来，数据直存本机 SQLite。`;
+    ? `点击右侧按钮继续「${esc(nextAi.说明)}」`
+    : "支持拖拽、点击或直接粘贴导入，自动存入本地 SQLite";
 
   return `
     ${!isLocal ? `<div class="info-banner" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-      <span>当前打开的是云端静态页面。你的 SQLite 数据库与剪辑引擎运行在 Mac 本机，请打开本地地址正式使用。</span>
+      <span>当前打开的是云端静态页面。请打开本机地址连接本地 SQLite 与剪辑引擎。</span>
       <a class="btn sm pri" href="http://127.0.0.1:8765/" style="text-decoration:none">打开本机 127.0.0.1:8765</a>
     </div>` : ""}
 
-    <!-- 第一层：核心导入操作舱 (一眼看懂怎么开始) -->
+    <!-- 第一层：极简智能指挥舱 -->
     <section class="hero-stage">
-      <h1 class="hero-headline">把一场长录像，变成多条竖屏短视频</h1>
+      <h1 class="hero-headline">把一场长录像，变成多条精品短视频</h1>
+      ${!busyNow && !focusItem && !inboxN ? `
       <div class="how-steps">
-        <span class="how-step"><span class="how-num">1</span> 放入长录像</span>
+        <span class="how-step"><span class="how-num">1</span> 导入录像</span>
         <span class="how-arrow">→</span>
-        <span class="how-step"><span class="how-num">2</span> AI 自动拆条 · 剪辑 · 做封面</span>
+        <span class="how-step"><span class="how-num">2</span> AI 拆条 · 剪辑 · 做封面</span>
         <span class="how-arrow">→</span>
-        <span class="how-step"><span class="how-num">3</span> 你点选拍板 · 定时发抖音</span>
-      </div>
+        <span class="how-step"><span class="how-num">3</span> 点选拍板 · 定时发布</span>
+      </div>` : ""}
 
       <div class="creation-dock" id="creation-dock">
         <input type="file" id="vid-picker" accept=".mp4,.mov,.mkv,.m4v,video/*" multiple style="display:none" onchange="uploadVideos(this.files);this.value=''">
@@ -2194,21 +2277,16 @@ function board() {
               </div>
             </div>
             <div class="ai-shimmer-track"><div class="ai-shimmer-bar"></div></div>
-            <div class="ai-run-steps">
-              ${stepOrder.map(([st, nm]) => {
-                const isNow = activeStage === st || (st === "4-文案" && activeStage === "5-封面");
-                return `<span class="ai-step-tag ${isNow ? "now" : ""}">${isNow ? '<span class="dot busy"></span>' : ""}${esc(nm)}</span>`;
-              }).join("")}
-            </div>
+            ${renderStepper5(activeStepIdx, false, true)}
           </div>
         ` : inboxN > 0 ? `
           <div class="dock-selected-wrap">
             <div class="dock-sel-hd">
               <div class="dock-sel-title">
                 <span class="dot idle"></span>
-                <span id="dock-live-title">${esc(uploadMsg || `已选入 ${inboxN} 个长录像，随时可启动 AI 拆条`)}</span>
+                <span id="dock-live-title">${esc(uploadMsg || `已选入 ${inboxN} 个视频`)}</span>
               </div>
-              <span class="dim" style="font-size:12px">点击封面可试看 · 支持 <span class="kbd">⌘V</span> 粘贴</span>
+              <span class="dim" style="font-size:12px">点击封面试看</span>
             </div>
             <div class="dock-sel-grid">
               ${(S.收件 || []).map(f => `
@@ -2228,7 +2306,7 @@ function board() {
                   </div>
                 </div>
               `).join("")}
-              <button class="sel-add-tile" onclick="triggerVideoPicker()" title="继续添加或按 ⌘V 粘贴视频">
+              <button class="sel-add-tile" onclick="triggerVideoPicker()" title="继续添加视频">
                 ${ic("plus", 18)}
                 <span>继续添加</span>
               </button>
@@ -2236,33 +2314,24 @@ function board() {
           </div>
         ` : focusItem ? `
           <div class="mission-panel">
-            <div class="mission-banner ${focusItem.state === "err" ? "warn" : ""}">
-              <span>${focusItem.state === "err" ? "⚠ 有任务需要你决定处理方式" : `✓ ${esc(focusMeta.done)}`}</span>
-              <span style="opacity:0.85">共 ${mine.length} 项待你拍板</span>
-            </div>
             <div class="mission-main">
-              <div class="mission-thumb">
+              <div class="mission-thumb" style="cursor:pointer" onclick="openItem('${focusItem.type}','${esc(focusItem.id)}')">
                 ${focusThumb ? `<img src="${esc(focusThumb)}" alt="">` : ic("film", 22)}
               </div>
               <div class="mission-copy">
                 <div class="mission-eyebrow">
-                  <span class="pill ${focusItem.state === "err" ? "err" : "me"}">当前步骤：${esc(focusItem.label)}</span>
-                  <span class="dim" style="font-size:12px">${esc(focusItem.id)}</span>
+                  <span class="pill ${focusItem.state === "err" ? "err" : "me"}">${focusItem.state === "err" ? "需要处理" : "等你拍板 · " + esc(focusItem.label)}</span>
+                  ${mine.length > 1 ? `<span class="dim" style="font-size:12px">共 ${mine.length} 项待办</span>` : ""}
                 </div>
                 <div class="mission-title">${esc(focusItem.title)}</div>
-                <div class="mission-hint"><b>下一步该做什么：</b>${esc(focusMeta.next)}</div>
               </div>
+              <button class="btn pill-cta pri cta-pulse" onclick="openItem('${focusItem.type}','${esc(focusItem.id)}')">${esc(focusCta)}</button>
             </div>
-            <div class="mission-steps">
-              ${fullChain.map((nm, idx) => {
-                const cls = idx < focusStepIdx ? "done" : idx === focusStepIdx ? "now" : "";
-                return `<span class="mstep ${cls}">${idx < focusStepIdx ? "✓ " : idx === focusStepIdx ? "● " : ""}${esc(nm)}</span>`;
-              }).join("")}
-            </div>
+            ${renderStepper5(focusStepIdx, focusItem.state === "err", false)}
           </div>
         ` : `
           <div class="dock-main">
-            <div class="dock-upload-tile" onclick="triggerVideoPicker()" title="点击选择本地视频文件，或拖拽 / ⌘V 粘贴视频">
+            <div class="dock-upload-tile" onclick="triggerVideoPicker()" title="点击选择或拖入视频">
               ${ic("plus", 22)}
               <span>放录像</span>
             </div>
@@ -2274,31 +2343,28 @@ function board() {
         `}
         <div class="dock-bar">
           <div class="dock-chips">
-            <button class="dock-chip" onclick="openSettings()">${ic("spark", 13)} 驱动：${esc(S.配置.驱动AI || "Pi")}</button>
-            <button class="dock-chip" onclick="openSettings()">${ic("scissors", 13)} 剪辑：${esc(S.配置.剪辑工具 || "ffmpeg")}</button>
-            <span class="dock-chip static">9:16 竖屏 · ${esc((S.配置.成片时长 || [60, 90]).join("–"))}s</span>
-            <button class="dock-chip" onclick="pasteFromClipboard()" title="把访达里 ⌘C 复制的视频直接粘贴进来">⌘V 粘贴视频</button>
-            ${focusItem && !inboxN ? `<button class="dock-chip" onclick="triggerVideoPicker()">+ 导入新录像</button>` : ""}
+            <button class="dock-chip" onclick="openSettings()">${ic("spark", 13)} ${esc(S.配置.驱动AI || "Pi")}</button>
+            <button class="dock-chip" onclick="openSettings()">${ic("scissors", 13)} ${esc(S.配置.剪辑工具 || "ffmpeg")}</button>
+            <span class="dock-chip static">${esc((S.配置.成片时长 || [60, 90]).join("–"))}s</span>
           </div>
           <div class="btns">
-            <button class="btn sm" onclick="openFolder('待加工')" title="超大原片可直接拖入访达文件夹">${ic("folder", 14)} 打开待加工目录</button>
+            <button class="btn sm" onclick="openFolder('待加工')">${ic("folder", 14)} 待加工目录</button>
             ${busyNow
               ? `<button class="btn pill-cta" disabled><span class="dot busy"></span> AI 处理中…</button>`
               : focusItem && !inboxN
-              ? `<button class="btn pill-cta pri" onclick="openItem('${focusItem.type}','${esc(focusItem.id)}')">${esc(focusMeta.cta)}</button>`
+              ? `<button class="btn sm" onclick="triggerVideoPicker()">${ic("plus", 13)} 导入新录像</button>`
               : canRunAi
-              ? `<button class="btn pill-cta pri" onclick="runAiNow()">${ic("play", 14)} ${nextAi && !inboxN ? `启动 AI：${esc(nextAi.说明)}` : "立即运行 AI 处理"}</button>`
-              : `<button class="btn pill-cta pri" onclick="triggerVideoPicker()">${ic("plus", 15)} 选择视频导入</button>`
+              ? `<button class="btn pill-cta pri cta-pulse" onclick="runAiNow()">${ic("play", 14)} ${nextAi && !inboxN ? `继续：${esc(nextAi.说明)}` : "立即运行 AI"}</button>`
+              : `<button class="btn pill-cta pri" onclick="triggerVideoPicker()">${ic("plus", 15)} 导入视频</button>`
             }
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 第二层：4 个人工拍板关卡视觉入口 (强层次感、一点即达) -->
+    <!-- 第二层：4 大人工拍板关卡 -->
     <div class="studio-sec-hd">
       <h3>你只需要拍板这 4 步</h3>
-      <span>其余整理、转写、初剪、写文案与生图均由 AI 自动完成</span>
     </div>
     <div class="studio-grid">
       ${STUDIO_GATES.map(g => {
@@ -2486,8 +2552,50 @@ function errBlock(x, compact) {
     const opts = resumeOpts(r.kind, r.o);
     const id = r.kind === "pub" ? r.o.publish_id : r.kind === "clip" ? r.o.clip_id : r.o.source_id;
     const why = r.o.原因 || "请查看处理日志";
-    const login = r.kind === "pub" && needLogin(r.o) ? `<button class="btn xs pri" onclick="event.stopPropagation();openPlat('${esc(r.o.平台)}','登录')">登录${esc(r.o.平台)}</button>` : "";
+    const isBrowserPause = r.kind === "pub" && /定位|位置|权限|弹窗|登录|扫码|验证|风控|login/i.test(why);
+    const isLocPopup = /定位|位置|权限/i.test(why);
     const delBtn = !compact ? `<button class="btn xs bad" onclick="event.stopPropagation();deleteRecord('${r.kind}','${esc(id)}','${esc(x.title)}')">${ic("trash", 12)} 移出 SQLite</button>` : "";
+
+    if (isBrowserPause && !compact) {
+      const step1Title = isLocPopup
+        ? `切换到浏览器，在弹窗点「拒绝定位」`
+        : needLogin(r.o)
+        ? `在浏览器里扫码登录 ${r.o.平台}`
+        : `在浏览器里完成验证弹窗`;
+      const step1Sub = isLocPopup
+        ? `${r.o.平台}页面弹出了位置权限询问，AI 按安全规则已暂停等待你关闭它`
+        : `安全校验需你本人操作，处理完切回这里点下一步即可`;
+      const openType = needLogin(r.o) ? "登录" : "后台";
+      return `
+        <div class="guide-steps">
+          <div class="guide-card hi">
+            <div class="guide-left">
+              <div class="guide-idx">1</div>
+              <div>
+                <div class="guide-title">${esc(step1Title)}</div>
+                <div class="guide-sub">${esc(step1Sub)}</div>
+              </div>
+            </div>
+            <button class="btn sm" onclick="event.stopPropagation();openPlat('${esc(r.o.平台)}','${openType}')">打开浏览器 ${ic("ext", 12)}</button>
+          </div>
+          <div class="guide-card">
+            <div class="guide-left">
+              <div class="guide-idx">2</div>
+              <div>
+                <div class="guide-title">处理完弹窗后，点右侧继续定时发布</div>
+                <div class="guide-sub">不会立即发出，仍按排期自动设为定时</div>
+              </div>
+            </div>
+            <button class="btn sm pri cta-pulse" onclick="event.stopPropagation();resume('pub','${esc(id)}','待发布')">${ic("check", 13)} 已处理，继续发布</button>
+          </div>
+        </div>
+        <details style="margin-top:6px"><summary>查看原始记录与更多操作</summary>
+          <div class="callout warn" style="margin:8px 0">${esc(why)}</div>
+          <div class="btns">${opts.slice(1).map(o => resumeBtn(r.kind, id, o.to, o.t, "")).join("")}${delBtn}</div>
+        </details>`;
+    }
+
+    const login = r.kind === "pub" && needLogin(r.o) ? `<button class="btn xs pri" onclick="event.stopPropagation();openPlat('${esc(r.o.平台)}','登录')">登录${esc(r.o.平台)}</button>` : "";
     return `<div class="callout warn" style="margin:6px 0">${rows.length > 1 || r.kind === "pub" ? `<b>${esc(r.name)}：</b>` : ""}${esc(why)}</div><div class="btns">${login}${(compact ? opts.slice(0, 2) : opts).map((o, i) => resumeBtn(r.kind, id, o.to, o.t, i === 0 && !login ? "pri" : "")).join("")}${delBtn}</div>`;
   }).join("");
 }
@@ -2866,7 +2974,7 @@ function prefs() {
 
 function folders() {
   const icMap = { 待加工: "inbox", 成片: "film", 参考封面: "image", 参考视频: "play", 学习: "sliders" };
-  return `<div class="page-head"><div><h2>本地目录</h2><p>所有原片、剪好的竖屏成片和参考素材都保存在你电脑本地。</p></div></div>
+  return `<div class="page-head"><div><h2>本地目录</h2><p>所有原片、剪好的成片和参考素材都保存在你电脑本地。</p></div></div>
     <div class="asset-grid">
       ${S.文件夹.map(f => `<div class="asset-card">
         <div class="asset-ic">${ic(icMap[f.键] || "folder", 20)}</div>
@@ -3382,11 +3490,13 @@ function nextBox(x) {
       </div>`;
     }
     case "pub":
-    case "data":
+    case "data": {
+      const pubTitle = x.state === "err" ? "当前发布状态" : x.col === "data" ? "已发布上线" : "已设好平台定时发布";
       return `<div class="task-panel">
-        <div class="task-lead">${x.col === "data" ? "已发布上线" : "已设好平台定时发布"}</div>
+        <div class="task-lead">${pubTitle}</div>
         ${platTable(ps.filter(p => p.状态 !== "草稿"), dataTier)}
       </div>`;
+    }
     default:
       return `<div class="task-panel"><div class="task-lead">${esc(x.label)}</div><div class="dim">该环节由 AI 自动处理，完成后会推进到下一步。</div></div>`;
   }

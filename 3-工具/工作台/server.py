@@ -11,7 +11,8 @@
   - 工作台里点的按钮,一律记为 --by 人工,备注"工作台"。
 只用 Python 标准库。
 """
-import argparse, base64, hashlib, json, mimetypes, os, re, shutil, sqlite3, subprocess, sys, threading, time, webbrowser
+import argparse, base64, hashlib, json, mimetypes, os, re, shutil, signal, sqlite3, subprocess, sys, threading, time, webbrowser
+from datetime import datetime, timedelta
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote, quote
@@ -223,6 +224,53 @@ def inbox_files():
     return out
 
 
+def compute_next_slots(c, pubs):
+    """按 配置.发布排期 预估每条未定发布时间的草稿/待发布记录的下一次定时槽位('YYYY-MM-DD HH:MM')。"""
+    s = db.CFG.get("发布排期") or {"时间点": ["10:00", "12:00"], "最少提前小时": 2, "最多天数": 14}
+    times = s.get("时间点") or ["10:00", "12:00"]
+    min_h = int(s.get("最少提前小时", 2))
+    max_d = int(s.get("最多天数", 14))
+    t = datetime.now(db.TZ)
+    earliest, latest = t + timedelta(hours=min_h), t + timedelta(days=max_d)
+    taken = {}
+    for p in pubs:
+        if p.get("状态") in ("已定时", "已发布") and p.get("发布时间"):
+            pt = db.parse_t(p["发布时间"])
+            if pt:
+                taken.setdefault(p["平台"], set()).add(pt.strftime("%Y-%m-%d %H:%M"))
+    est = {}
+    ordered = sorted(
+        [p for p in pubs if p.get("状态") in ("待发布", "草稿", "需人工")],
+        key=lambda x: (0 if x.get("状态") == "待发布" else 1, x.get("更新时间") or "", x.get("publish_id") or "")
+    )
+    for p in ordered:
+        pid, plat = p["publish_id"], p["平台"]
+        pt = db.parse_t(p.get("发布时间"))
+        if pt and earliest <= pt <= latest:
+            k = pt.strftime("%Y-%m-%d %H:%M")
+            est[pid] = k
+            taken.setdefault(plat, set()).add(k)
+            continue
+        got = ""
+        for day in range(max_d + 1):
+            for hm in times:
+                try:
+                    h, m = map(int, str(hm).split(":"))
+                except ValueError:
+                    continue
+                cand = (t + timedelta(days=day)).replace(hour=h, minute=m, second=0, microsecond=0)
+                k = cand.strftime("%Y-%m-%d %H:%M")
+                if earliest <= cand <= latest and k not in taken.get(plat, set()):
+                    got = k
+                    break
+            if got:
+                break
+        if got:
+            est[pid] = got
+            taken.setdefault(plat, set()).add(got)
+    return est
+
+
 def state():
     c = db.conn()
     todo = db.pending(c)
@@ -263,6 +311,8 @@ def state():
     met = {}
     for m in rows(c, "select * from metrics"):
         met.setdefault(m["publish_id"], {})[m["时间档"]] = m
+    est_slots = compute_next_slots(c, pubs)
+    acct_map = db.CFG.get("发布账号") or {}
     for p in pubs:
         p["封面竖文件"], p["封面横文件"] = rel(p.get("封面竖")), rel(p.get("封面横"))
         try:
@@ -275,6 +325,8 @@ def state():
         p["原因"] = last_line(p.get("备注"))
         p["之前"] = before_help(c, "pub", p["publish_id"]) if p["状态"] == "需人工" else None
         p["监测"] = ws.get(p["publish_id"])
+        p["预计排期"] = est_slots.get(p["publish_id"]) or ""
+        p["目标账号"] = acct_map.get(p["平台"]) or ""
     events = rows(c, "select * from events order by id desc limit 30")
     groups = {}
     for dim in ("标题句式", "封面类型", "选题类型", "钩子类型"):
@@ -285,8 +337,8 @@ def state():
     c.close()
     return {"文件夹": folder_info(), "项目路径": str(ROOT), "待办": todo, "素材": sources, "切片": clips, "发布": pubs, "最近操作": events, "分组": groups,
             "收件": inbox_files(), "偏好": pref,
-            "配置": {k: db.CFG.get(k) for k in ("发布平台", "成片时长", "驱动AI", "剪辑工具", "自动执行", "封面图形风格", "发布排期", "AI代审", "重剪上限")},
-            "可选设置": settings_options(), "自动处理": auto_status()}
+            "配置": {k: db.CFG.get(k) for k in ("发布平台", "成片时长", "驱动AI", "剪辑工具", "动效包装", "发布账号", "发布浏览器", "自动执行", "封面图形风格", "发布排期", "AI代审", "重剪上限")},
+            "可选设置": settings_options(), "动效选项": motion_options(), "自动处理": auto_status()}
 
 
 # ---------------- 我的偏好 ----------------
@@ -436,7 +488,7 @@ def run_now():
 # ---------------- 写:只通过 db.py ----------------
 CLIP_STATES = {"待剪", "放弃", "候选"}
 PUB_STATES = {"待发布", "已废弃", "草稿"}
-PUB_FIELDS = {"标题", "简介", "标签", "选用"}
+PUB_FIELDS = {"标题", "简介", "标签", "选用", "发布时间"}
 ID_RE = re.compile(r"^[^\s/\\]{3,80}$")
 
 
@@ -524,6 +576,12 @@ def action(a):
         return open_platform(a)
     if kind == "设置":
         return change_setting(a)
+    if kind == "动效开关":
+        return toggle_motion(a)
+    if kind == "保存账号":
+        return save_account(a)
+    if kind == "终止任务":
+        return abort_task()
     if kind == "代审":
         return set_gate(a)
     if kind == "自动处理":
@@ -591,7 +649,26 @@ def action(a):
             clear_cooldown([oid])
         return ok, out
     if kind == "改文案":
-        pairs = [f"{k}={v}" for k, v in (a.get("字段") or {}).items() if k in PUB_FIELDS]
+        fields = dict(a.get("字段") or {})
+        if "发布时间" in fields:
+            raw_t = str(fields["发布时间"] or "").strip()
+            if raw_t:
+                norm_t = raw_t.replace(" ", "T")
+                if re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", norm_t):
+                    norm_t += ":00+08:00"
+                pt = db.parse_t(norm_t)
+                if not pt:
+                    return False, "定时发布时间格式不对（应为 YYYY-MM-DD HH:MM）"
+                sched = db.CFG.get("发布排期") or {"最少提前小时": 2, "最多天数": 14}
+                now_dt = datetime.now(db.TZ)
+                if pt < now_dt + timedelta(hours=int(sched.get("最少提前小时", 2))):
+                    return False, f"定时发布时间至少要提前 {sched.get('最少提前小时', 2)} 小时"
+                if pt > now_dt + timedelta(days=int(sched.get("最多天数", 14))):
+                    return False, f"定时发布时间不能超过 {sched.get('最多天数', 14)} 天"
+                fields["发布时间"] = pt.strftime("%Y-%m-%dT%H:%M:00+08:00")
+            else:
+                fields["发布时间"] = ""
+        pairs = [f"{k}={v}" for k, v in fields.items() if k in PUB_FIELDS]
         if not pairs:
             return False, "没有可改的字段"
         return run_db("update", "pub", oid, *pairs, "--by", "人工")
@@ -861,27 +938,42 @@ def upload_ref(a):
     return True, msg
 
 
-# 左下角设置:只允许改这几项,值只能从列表里选
+# 左下角设置:基础驱动与剪辑工具为互斥单选;动效包装(如 Remotion)为独立可叠加多选
 SETTINGS = {
     "驱动AI": {"Claude Code": {"驱动命令": "zsh 3-工具/脚本/run_claude.sh {prompt}"},
                "Codex": {"驱动命令": "zsh 3-工具/脚本/run_codex.sh {prompt}"},
                "Cursor CLI": {"驱动命令": "zsh 3-工具/脚本/run_cursor.sh {prompt}"},
                "Pi": {"驱动命令": "zsh 3-工具/脚本/run_pi.sh {prompt}"}},
-    "剪辑工具": {"Remotion": {}, "ChatCut": {}, "ffmpeg": {}},
+    "剪辑工具": {"ffmpeg": {}, "ChatCut": {}},
+}
+
+MOTION_ENGINES = {
+    "Remotion": "叠加在基础剪辑之上的动效包装：流光标题栏、弹簧金句卡、逐字高亮字幕与留存进度条",
 }
 
 
+def _remotion_ready():
+    return bool(shutil.which("node")) and (ROOT / "3-工具" / "渲染引擎" / "remotion-studio" / "node_modules" / "remotion").exists()
+
+
 def settings_options():
-    import shutil
     os.environ["PATH"] = os.pathsep.join([str(Path.home() / ".local/bin"), "/opt/homebrew/bin", os.environ.get("PATH", "")])
-    remotion_ready = bool(shutil.which("node")) and (ROOT / "3-工具" / "渲染引擎" / "remotion-studio" / "node_modules" / "remotion").exists()
     have = {"Claude Code": bool(shutil.which("claude")), "Codex": bool(shutil.which("codex")),
             "Cursor CLI": bool(shutil.which("cursor-agent") or shutil.which("agent")), "Pi": bool(shutil.which("pi")),
-            "Remotion": remotion_ready, "ChatCut": Path("/Applications/ChatCut.app").exists(), "ffmpeg": bool(shutil.which("ffmpeg"))}
-    note = {"Claude Code": "推荐", "Codex": "", "Cursor CLI": "用 Cursor 账号额度", "Pi": "开源,自带模型账号;看不到逐步过程",
-            "Remotion": "开源动效包装:流光标题栏、弹簧金句卡、逐字高亮字幕与留存进度条",
-            "ChatCut": "有标题栏、金句卡等动效包装", "ffmpeg": "免费,只做基础静态剪辑和字幕"}
+            "ChatCut": Path("/Applications/ChatCut.app").exists(), "ffmpeg": bool(shutil.which("ffmpeg"))}
+    note = {"Claude Code": "推荐，原生流式执行进度", "Codex": "支持流式思考与命令输出", "Cursor CLI": "用 Cursor 账号额度",
+            "Pi": "开源，自带模型账号；已启用 JSON 实时流式进度",
+            "ChatCut": "商业桌面剪辑器，自带标题栏与金句卡包装", "ffmpeg": "免费轻量，负责切片、裁剪、硬字幕与混音（可叠加 Remotion 动效）"}
     return {k: [{"值": v, "已安装": have.get(v, True), "说明": note.get(v, "")} for v in opts] for k, opts in SETTINGS.items()}
+
+
+def motion_options():
+    os.environ["PATH"] = os.pathsep.join([str(Path.home() / ".local/bin"), "/opt/homebrew/bin", os.environ.get("PATH", "")])
+    active = list(db.CFG.get("动效包装") or [])
+    if db.CFG.get("剪辑工具") == "Remotion" and "Remotion" not in active:
+        active.append("Remotion")
+    have = {"Remotion": _remotion_ready()}
+    return [{"值": k, "已安装": have.get(k, False), "开启": k in active, "说明": desc} for k, desc in MOTION_ENGINES.items()]
 
 
 def change_setting(a):
@@ -900,6 +992,83 @@ def change_setting(a):
     db.CFG.update(cfg)
     extra = "(只对之后新剪的视频生效)" if key == "剪辑工具" else "(下次启动 AI 时生效)"
     return True, f"{key}:{old} → {val} {extra}"
+
+
+def toggle_motion(a):
+    val = str(a.get("值") or "")
+    on = bool(a.get("开启"))
+    if val not in MOTION_ENGINES:
+        return False, "不支持的动效包装引擎"
+    cfg_path = ROOT / "配置.json"
+    if not cfg_path.exists():
+        return False, "还没有 配置.json"
+    cfg = json.loads(cfg_path.read_text())
+    cur = [x for x in (cfg.get("动效包装") or []) if x in MOTION_ENGINES]
+    if on and val not in cur:
+        cur.append(val)
+    elif not on and val in cur:
+        cur.remove(val)
+    cfg["动效包装"] = cur
+    if cfg.get("剪辑工具") == val:
+        cfg["剪辑工具"] = "ffmpeg"
+    cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=1) + "\n")
+    db.CFG.clear()
+    db.CFG.update(cfg)
+    return True, f"{val} 动效包装已{'开启（将叠加在基础剪辑之上）' if on else '关闭'}"
+
+
+def save_account(a):
+    plat = str(a.get("平台") or "").strip()
+    name = str(a.get("账号") or "").strip()[:60]
+    if not plat or plat not in (set(db.ADMIN_URL) | set(db.CFG.get("发布平台") or [])):
+        return False, "不支持的平台"
+    cfg_path = ROOT / "配置.json"
+    if not cfg_path.exists():
+        return False, "还没有 配置.json"
+    cfg = json.loads(cfg_path.read_text())
+    accts = dict(cfg.get("发布账号") or {})
+    if name:
+        accts[plat] = name
+    else:
+        accts.pop(plat, None)
+    cfg["发布账号"] = accts
+    cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=1) + "\n")
+    db.CFG.clear()
+    db.CFG.update(cfg)
+    return True, (f"已标注 {plat} 发布账号：{name}" if name else f"已清除 {plat} 账号标注")
+
+
+def abort_task():
+    """强制终止当前正在运行或疑似卡住的后台 AI 任务并释放锁文件。"""
+    lock = ROOT / "data" / ".watch.lock"
+    if not lock.exists():
+        return True, "当前没有运行中的任务"
+    raw = lock.read_text(errors="ignore")
+    m = re.search(r"pid=(\d+)", raw)
+    pid = int(m.group(1)) if m else None
+    killed = False
+    if pid:
+        for sig in (signal.SIGTERM,):
+            try:
+                os.killpg(pid, sig)
+                killed = True
+            except Exception:
+                try:
+                    os.kill(pid, sig)
+                    killed = True
+                except ProcessLookupError:
+                    killed = True
+                except Exception:
+                    pass
+    lock.unlink(missing_ok=True)
+    try:
+        al = ROOT / "data" / "运行日志" / "autorun.log"
+        al.parent.mkdir(parents=True, exist_ok=True)
+        with open(al, "a") as fh:
+            fh.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] ⚠️ 人工终止 结束(返回码 143):工作台手动中止当前任务\n")
+    except Exception:
+        pass
+    return True, "已终止当前任务并释放队列" if killed or not pid else "已清理任务锁"
 
 
 AUTORUN = ROOT / "3-工具" / "脚本" / "autorun.sh"
@@ -929,47 +1098,134 @@ def _tail_lines(path, n=400_000):
         return f.read().decode("utf-8", "ignore").splitlines()
 
 
+def _fmt_tool_action(name, args):
+    name = str(name or "").replace("mcp__chatcut_desktop__", "ChatCut·").replace("chatcut_desktop-", "ChatCut·")
+    args = args if isinstance(args, dict) else {}
+    low = name.lower()
+    if low in ("read", "view_file"):
+        p = str(args.get("path") or args.get("file_path") or "")
+        return f"读取 {Path(p).name or p}" if p else "读取文件"
+    if low in ("bash", "shell", "run_command"):
+        cmd = re.sub(r"\s+", " ", str(args.get("command") or args.get("cmd") or "")).strip()
+        return f"执行 {cmd[:96]}" if cmd else "执行命令"
+    if low in ("edit", "write", "write_file", "edit_file"):
+        p = str(args.get("path") or args.get("file_path") or "")
+        return f"更新 {Path(p).name or p}" if p else "写入文件"
+    desc = args.get("description") or args.get("command") or args.get("path") or args.get("file_path") or args.get("pattern") or ""
+    return f"{name} {desc}".strip()
+
+
 def _steps(logf, k=6):
-    """从 AI 的运行日志里挑最近几步,翻成人话。兼容 Claude Code / Codex 的 JSON 流。"""
+    """从 AI 的运行日志里挑最近几步,翻成人话。兼容 Pi(--mode json) / Claude Code / Codex / Cursor CLI 及纯文本进度。"""
     out = []
-    for ln in _tail_lines(logf):
+    live_kind = None
+    live_think = ""
+    live_text = ""
+    live_tool_name = ""
+    live_tool_args = ""
+    raw_lines = _tail_lines(logf)
+    for ln in raw_lines:
         try:
             d = json.loads(ln)
         except ValueError:
             continue
         if not isinstance(d, dict):
             continue
-        if d.get("type") == "assistant":                      # Claude Code
+        dt = d.get("type")
+        if dt == "assistant":                                  # Claude Code
             for c in d.get("message", {}).get("content", []):
-                if c.get("type") == "text" and c.get("text", "").strip():
+                ct = c.get("type")
+                if ct == "thinking" and (c.get("thinking") or "").strip():
+                    out.append(("想", c["thinking"].strip()))
+                elif ct == "text" and (c.get("text") or "").strip():
                     out.append(("说", c["text"].strip()))
-                elif c.get("type") == "tool_use":
-                    inp = c.get("input") or {}
-                    name = c.get("name", "").replace("mcp__chatcut_desktop__", "ChatCut·")
-                    desc = inp.get("description") or inp.get("command") or inp.get("file_path") or ""
-                    out.append(("做", f"{name} {desc}".strip()))
-        if d.get("type") == "tool_call" and d.get("subtype") == "started":   # Cursor CLI
+                elif ct == "tool_use":
+                    out.append(("做", _fmt_tool_action(c.get("name"), c.get("input"))))
+        elif dt == "tool_call" and d.get("subtype") == "started":   # Cursor CLI
             tc = d.get("tool_call") or {}
             kind = next(iter(tc), "")
             args = (tc.get(kind) or {}).get("args") or {}
             if kind == "mcpToolCall":
-                name = str(args.get("name", "")).replace("chatcut_desktop-", "ChatCut·")
-                out.append(("做", name))
+                out.append(("做", _fmt_tool_action(args.get("name"), args)))
             elif kind != "getMcpToolsToolCall":
-                desc = args.get("command") or args.get("path") or args.get("pattern") or ""
-                out.append(("做", f"{kind.replace('ToolCall', '')} {desc}".strip()))
+                out.append(("做", _fmt_tool_action(kind.replace("ToolCall", ""), args)))
+        elif dt == "message_update":                           # Pi --mode json 流式增量
+            ev = d.get("assistantMessageEvent") or {}
+            et = ev.get("type") or ""
+            if et in ("thinking_start", "thinking_delta"):
+                if et == "thinking_start":
+                    live_think = ""
+                live_kind = "想"
+                live_think += str(ev.get("delta") or "")
+            elif et in ("toolcall_start", "toolcall_delta"):
+                live_kind = "做"
+                if et == "toolcall_start":
+                    live_tool_args = ""
+                    part_c = (ev.get("partial") or {}).get("content") or []
+                    for c in reversed(part_c):
+                        if isinstance(c, dict) and c.get("type") == "toolCall":
+                            live_tool_name = c.get("name") or ""
+                            break
+                live_tool_args += str(ev.get("delta") or "")
+            elif et in ("text_start", "text_delta"):
+                if et == "text_start":
+                    live_text = ""
+                live_kind = "说"
+                live_text += str(ev.get("delta") or "")
+        elif dt in ("message_end", "turn_end"):                # Pi --mode json 回合落盘
+            live_kind = None
+            live_think = live_text = live_tool_name = live_tool_args = ""
+            if dt == "message_end":
+                msg = d.get("message") if isinstance(d.get("message"), dict) else {}
+                if msg.get("role") == "assistant":
+                    for c in (msg.get("content") or []):
+                        if not isinstance(c, dict):
+                            continue
+                        ct = c.get("type")
+                        if ct == "thinking" and (c.get("thinking") or "").strip():
+                            out.append(("想", c["thinking"].strip()))
+                        elif ct == "toolCall":
+                            out.append(("做", _fmt_tool_action(c.get("name"), c.get("arguments"))))
+                        elif ct == "text" and (c.get("text") or "").strip():
+                            out.append(("说", c["text"].strip()))
         item = d.get("item") if isinstance(d.get("item"), dict) else None   # Codex
         if item:
-            if item.get("type") == "agent_message":
-                out.append(("说", item.get("text", "")))
-            elif item.get("type") == "command_execution":
-                out.append(("做", item.get("command", "")))
-    return [{"类型": t, "内容": re.sub(r"\s+", " ", x)[:160]} for t, x in out[-k:]]
+            it = item.get("type")
+            if it == "reasoning" and (item.get("text") or "").strip():
+                out.append(("想", item["text"].strip()))
+            elif it == "agent_message" and (item.get("text") or "").strip():
+                out.append(("说", item["text"].strip()))
+            elif it == "command_execution":
+                out.append(("做", _fmt_tool_action("bash", {"command": item.get("command", "")})))
+    # 如果 AI 正处于半句话/思考中/拼装工具参数的实时流中,追加一条进行中动态
+    if live_kind == "想":
+        snippet = re.sub(r"\s+", " ", live_think).strip()
+        out.append(("想", ("思考中：" + snippet[-110:]) if snippet else "正在深度思考与分析…"))
+    elif live_kind == "做":
+        hint = ""
+        m = re.search(r'"(?:command|path|file_path)"\s*:\s*"([^"]{1,90})', live_tool_args)
+        if m:
+            hint = m.group(1)
+        out.append(("做", f"准备调用 {live_tool_name or '工具'} {hint}".strip() + "…"))
+    elif live_kind == "说" and live_text.strip():
+        out.append(("说", re.sub(r"\s+", " ", live_text).strip()[-120:]))
+    # 若日志是纯文本(如本机转写 / ffmpeg 脚本),抽取最后几行可读输出
+    if not out:
+        for ln in raw_lines[-20:]:
+            clean = re.sub(r"\x1b\[[0-9;]*[a-zA-Z]", "", ln.split("\r")[-1]).strip()
+            if clean and not clean.startswith("{") and len(clean) > 2:
+                out.append(("做", clean))
+    # 去掉相邻完全重复的行
+    dedup = []
+    for t, x in out:
+        cx = re.sub(r"\s+", " ", x).strip()[:160]
+        if cx and (not dedup or dedup[-1] != (t, cx)):
+            dedup.append((t, cx))
+    return [{"类型": t, "内容": x} for t, x in dedup[-k:]]
 
 
 def live():
-    """左下角实时状态:AI 在不在干活、在做哪一步、最近几步、上次结果、下次检查时间。"""
-    from datetime import datetime, timedelta
+    """左下角实时状态:AI 在不在干活、在做哪一步、最近几步、活跃心跳、上次结果、下次检查时间。"""
     lock = ROOT / "data" / ".watch.lock"
     logdir = ROOT / "data" / "运行日志"
     res = {"在干活": False, "开启": bool(db.CFG.get("自动执行")), "间隔秒": int(db.CFG.get("监测间隔秒", 300))}
@@ -994,9 +1250,11 @@ def live():
                        对象=info.get("对象", []), 开始=info.get("开始"))
             lf = logdir / info["日志"] if info.get("日志") else None
             if lf and lf.exists():
-                res["最近几步"] = _steps(lf)
+                steps = _steps(lf, k=6)
+                res["最近几步"] = steps
                 res["日志"] = str(lf.relative_to(ROOT))
-                # 同时读取纯文本/进度条最后一行(如本机转写下载进度或 Pi 输出),让前端动画条展示实时状态
+                res["距上次活动秒"] = max(0, int(time.time() - lf.stat().st_mtime))
+                # 同时读取纯文本/进度条最后一行(如本机转写下载进度),若无则回退至最新结构化步骤
                 raw_tail = _tail_lines(lf, 12000)
                 prog = ""
                 for ln in reversed(raw_tail):
@@ -1006,6 +1264,10 @@ def live():
                         break
                 if prog:
                     res["实时进度"] = prog
+                elif steps:
+                    res["实时进度"] = steps[-1]["内容"]
+            else:
+                res["距上次活动秒"] = max(0, int(time.time() - lock.stat().st_mtime))
     al = logdir / "autorun.log"
     if al.exists():
         rows = [l for l in _tail_lines(al, 20000) if l.startswith("[")]

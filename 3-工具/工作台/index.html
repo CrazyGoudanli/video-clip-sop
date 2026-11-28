@@ -621,6 +621,87 @@ main {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.ai-run-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ai-hb {
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 2px 9px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  background: rgba(52, 211, 153, 0.12);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.25);
+}
+.ai-hb.idle {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  border-color: var(--border-subtle);
+}
+.ai-hb.stale {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.48);
+  font-weight: 600;
+  animation: ctaPulse 1.8s ease-in-out infinite;
+}
+.ai-stream {
+  background: rgba(6, 8, 14, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.ai-stream-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  min-width: 0;
+}
+.ai-stream-row.prev { opacity: 0.56; }
+.ai-stream-row.curr { color: #e2e8f0; }
+.ai-stream-tag {
+  flex: none;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(56, 189, 248, 0.15);
+  color: #7dd3fc;
+}
+.ai-stream-tag.think { background: rgba(167, 139, 250, 0.18); color: #c4b5fd; }
+.ai-stream-tag.say { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; }
+.ai-stream-txt {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ai-caret {
+  display: inline-block;
+  width: 6px;
+  height: 12px;
+  margin-left: 4px;
+  vertical-align: -1px;
+  background: #38bdf8;
+  border-radius: 1px;
+  animation: caretBlink 1s steps(1) infinite;
+}
+@keyframes caretBlink { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0; } }
 .ai-shimmer-track {
   height: 5px;
   border-radius: 999px;
@@ -1595,7 +1676,7 @@ video { width: 100%; background: #000; border-radius: 12px; max-height: 420px; b
 .cs-slider-row span { font-size: 11.5px; color: var(--text-muted); width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
 
 label.f { display: block; font-size: 12.5px; font-weight: 500; color: var(--text-secondary); margin: 14px 0 6px; }
-input[type="text"], input:not([type]), textarea {
+input[type="text"], input[type="datetime-local"], input:not([type]), textarea {
   width: 100%;
   background: var(--bg-input);
   border: 1px solid var(--border-subtle);
@@ -1604,8 +1685,52 @@ input[type="text"], input:not([type]), textarea {
   padding: 9px 12px;
   font-size: 13.5px;
 }
+input[type="datetime-local"] { color-scheme: dark; font-variant-numeric: tabular-nums; }
 textarea { min-height: 74px; resize: vertical; }
 input:focus, textarea:focus { outline: none; border-color: rgba(56, 189, 248, 0.5); }
+
+.pub-plan-box {
+  margin: 10px 0 12px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: rgba(56, 189, 248, 0.055);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.pub-plan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pub-plan-k {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  min-width: 86px;
+  flex: none;
+  font-weight: 500;
+}
+.pub-plan-v {
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pub-receipt {
+  margin-top: 12px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: rgba(52, 211, 153, 0.08);
+  border: 1px solid rgba(52, 211, 153, 0.24);
+  font-size: 12.5px;
+  color: #a7f3d0;
+  line-height: 1.6;
+}
 
 .tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
 .tag {
@@ -1654,9 +1779,19 @@ summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; font-w
 .sw.on::after { transform: translateX(17px); }
 
 .opt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
-.opt-card { padding: 12px 14px; border-radius: 11px; border: 1px solid var(--border-subtle); background: var(--bg-input); cursor: pointer; text-align: left; }
-.opt-card.on { border-color: rgba(56, 189, 248, 0.48); background: rgba(56, 189, 248, 0.09); }
-.opt-card b { font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; }
+.opt-card { padding: 12px 14px; border-radius: 11px; border: 1px solid var(--border-subtle); background: var(--bg-input); cursor: pointer; text-align: left; transition: border-color 140ms, background 140ms; }
+.opt-card:hover { border-color: var(--border-mid); }
+.opt-card.on { border-color: rgba(56, 189, 248, 0.52); background: rgba(56, 189, 248, 0.09); }
+.opt-card.multi.on { border-color: rgba(52, 211, 153, 0.52); background: rgba(52, 211, 153, 0.08); }
+.opt-card b { font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.opt-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.opt-chk {
+  width: 16px; height: 16px; border-radius: 5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.26);
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: none; color: #07080c;
+}
+.opt-card.multi.on .opt-chk { background: var(--accent-emerald); border-color: var(--accent-emerald); }
 
 #modal { position: fixed; inset: 0; background: rgba(4, 6, 10, 0.74); backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center; z-index: 50; }
 #modal .box { background: #151926; border: 1px solid var(--border-mid); border-radius: 18px; padding: 24px; width: min(460px, 92vw); box-shadow: var(--shadow-float); }
@@ -1772,7 +1907,59 @@ const hashPage = () => { const h = location.hash.slice(1); return PAGES.includes
 let S = null, L = null, page = hashPage();
 let feedTab = "todo", gateFilter = "", searchQ = "", uploadMsg = "", aiStarting = null, ovFilter = "all", ovSearch = "";
 let openId = null, openKind = null, picked = new Set(), coverSel = {}, dirty = {}, flashId = null, tagSel = {}, dataTier = "72h", dataPlat = "", pubSel = {};
-let wasBusy = null, liveSig = "";
+let wasBusy = null, liveSig = "", lastLiveFetchMs = 0;
+
+function engineSummary() {
+  const base = (S && S.配置 && S.配置.剪辑工具) || "ffmpeg";
+  const mos = ((S && S.配置 && S.配置.动效包装) || []).filter(m => m && m !== base);
+  return mos.length ? `${base} + ${mos.join(" + ")}` : base;
+}
+
+function toDatetimeLocal(s) {
+  if (!s) return "";
+  const m = String(s).match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
+  return m ? `${m[1]}T${m[2]}` : "";
+}
+
+function acctDisplay(plat, saved) {
+  const b = (S && S.配置 && S.配置.发布浏览器) || "浏览器";
+  return saved ? saved : `${b} 当前登录账号（未标注昵称）`;
+}
+
+function liveStaleSec() {
+  if (L && L.在干活 && typeof L.距上次活动秒 === "number") {
+    const delta = lastLiveFetchMs ? Math.max(0, Math.floor((Date.now() - lastLiveFetchMs) / 1000)) : 0;
+    return L.距上次活动秒 + delta;
+  }
+  if (aiStarting) return Math.max(0, Math.floor((Date.now() - aiStarting.startedAt) / 1000));
+  return 0;
+}
+
+function renderHeartbeatHtml(staleSec) {
+  if (staleSec >= 120) {
+    const mins = Math.floor(staleSec / 60);
+    return `<span class="ai-hb stale">${ic("alert", 12)} 已 ${mins} 分钟无新输出 · 疑似卡住</span>`;
+  }
+  if (staleSec >= 15) {
+    return `<span class="ai-hb idle">${staleSec}s 前有更新</span>`;
+  }
+  return `<span class="ai-hb"><span class="dot busy"></span> 刚刚活跃</span>`;
+}
+
+function renderAiStreamHtml(liveObj, fallbackLine) {
+  const steps = (liveObj && Array.isArray(liveObj.最近几步) && liveObj.最近几步.length)
+    ? liveObj.最近几步.slice(-2)
+    : [{ 类型: "做", 内容: fallbackLine || "正在唤醒模型并加载任务上下文…" }];
+  const tagMap = { 想: ["思考", "think"], 做: ["执行", "tool"], 说: ["输出", "say"] };
+  return steps.map((st, idx) => {
+    const isLast = idx === steps.length - 1;
+    const [lbl, cls] = tagMap[st.类型] || ["执行", "tool"];
+    return `<div class="ai-stream-row ${isLast ? "curr" : "prev"}">
+      <span class="ai-stream-tag ${cls}">${lbl}</span>
+      <span class="ai-stream-txt">${esc(st.内容)}${isLast ? '<span class="ai-caret"></span>' : ""}</span>
+    </div>`;
+  }).join("");
+}
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2027,7 +2214,7 @@ function renderLiveSide() {
     sub.textContent = (L.对象 && L.对象[0]) || "后台处理中";
   } else {
     dot.className = L.开启 ? "dot idle" : "dot";
-    tt.textContent = `${(S && S.配置 && S.配置.驱动AI) || "AI"} · ${(S && S.配置 && S.配置.剪辑工具) || "ffmpeg"}`;
+    tt.textContent = `${(S && S.配置 && S.配置.驱动AI) || "AI"} · ${engineSummary()}`;
     sub.textContent = L.开启 ? "后台巡检已开启" : "手动触发模式 · 点击设置";
   }
 }
@@ -2271,11 +2458,15 @@ function board() {
               <div class="ai-run-copy">
                 <div class="ai-run-head">
                   <div class="ai-run-title">${esc(activeDesc)}</div>
-                  <span class="ai-run-timer" id="ai-elapsed">已运行 ${esc(fmtClock(elapsedSec) || "00:00")}</span>
+                  <div class="ai-run-badges">
+                    <span id="ai-heartbeat">${renderHeartbeatHtml(liveStaleSec())}</span>
+                    <span class="ai-run-timer" id="ai-elapsed">已运行 ${esc(fmtClock(elapsedSec) || "00:00")}</span>
+                  </div>
                 </div>
-                <div class="ai-run-log" id="ai-live-line">${esc(liveLine)}</div>
+                <div class="ai-run-log" id="ai-live-line">${esc((L && L.对象 && L.对象.length) ? `当前对象：${L.对象.join("、")}` : liveLine)}</div>
               </div>
             </div>
+            <div class="ai-stream" id="ai-stream-box">${renderAiStreamHtml(L, liveLine)}</div>
             <div class="ai-shimmer-track"><div class="ai-shimmer-bar"></div></div>
             ${renderStepper5(activeStepIdx, false, true)}
           </div>
@@ -2344,13 +2535,16 @@ function board() {
         <div class="dock-bar">
           <div class="dock-chips">
             <button class="dock-chip" onclick="openSettings()">${ic("spark", 13)} ${esc(S.配置.驱动AI || "Pi")}</button>
-            <button class="dock-chip" onclick="openSettings()">${ic("scissors", 13)} ${esc(S.配置.剪辑工具 || "ffmpeg")}</button>
+            <button class="dock-chip" onclick="openSettings()">${ic("scissors", 13)} ${esc(engineSummary())}</button>
             <span class="dock-chip static">${esc((S.配置.成片时长 || [60, 90]).join("–"))}s</span>
           </div>
           <div class="btns">
             <button class="btn sm" onclick="openFolder('待加工')">${ic("folder", 14)} 待加工目录</button>
             ${busyNow
-              ? `<button class="btn pill-cta" disabled><span class="dot busy"></span> AI 处理中…</button>`
+              ? `<span id="ai-abort-wrap" style="display:inline-flex;gap:8px;align-items:center">
+                  <button class="btn sm ${liveStaleSec() >= 120 ? "bad cta-pulse" : ""}" id="ai-abort-btn" onclick="abortAiTask()">${ic("x", 13)} ${liveStaleSec() >= 120 ? "强制终止" : "停止任务"}</button>
+                  <button class="btn pill-cta" disabled><span class="dot busy"></span> AI 处理中…</button>
+                </span>`
               : focusItem && !inboxN
               ? `<button class="btn sm" onclick="triggerVideoPicker()">${ic("plus", 13)} 导入新录像</button>`
               : canRunAi
@@ -2491,6 +2685,16 @@ function mediaCard(x) {
     if (pubDone) {
       const m = pubDone.数据["72h"] || pubDone.数据["24h"];
       subLine = `播放 ${fmt(m.播放)} · 完播 ${fmt(m.完播率, 1)} · 点赞 ${fmt(m.点赞)}`;
+    } else if (x.col === "pub") {
+      const actP = activePubs(x.ps || []);
+      const p0 = actP[0];
+      if (p0) {
+        const acct = p0.目标账号 || `${(S.配置 && S.配置.发布浏览器) || "浏览器"}当前账号`;
+        const tm = p0.发布时间 ? `定时 ${hm(p0.发布时间)}` : p0.预计排期 ? `预计定时 ${hm(p0.预计排期)}` : "排队排期中";
+        subLine = `${p0.平台}（${acct}）· ${tm}`;
+      } else {
+        subLine = k.开头钩子 || k.概要 || "";
+      }
     } else if (k.重剪次数 > 0 && k.打回原因 && ["cut", "review"].includes(x.col)) {
       subLine = `修改意见：${k.打回原因}`;
     } else {
@@ -2646,13 +2850,17 @@ function openSettings() {
   openId = null;
   openKind = "settings";
   const a = S.自动处理 || {}, g = S.配置.AI代审 || {}, o = S.可选设置 || {};
-  const cur = { 驱动AI: S.配置.驱动AI, 剪辑工具: S.配置.剪辑工具 };
+  const mos = S.动效选项 || [];
+  const cur = { 驱动AI: S.配置.驱动AI, 剪辑工具: S.配置.剪辑工具 === "Remotion" ? "ffmpeg" : S.配置.剪辑工具 };
+  const plats = S.配置.发布平台 || ["抖音"];
+  const accts = S.配置.发布账号 || {};
+  const browserName = S.配置.发布浏览器 || "浏览器";
 
   $("#drawer").innerHTML = `
     <div class="dh">
       <div>
         <h2>系统与自动化设置</h2>
-        <div class="dim" style="margin-top:4px">配置后台自动巡检、执行 AI 引擎、剪辑工具与代审开关</div>
+        <div class="dim" style="margin-top:4px">配置后台自动巡检、执行 AI 引擎、基础剪辑工具、可叠加动效与发布账号</div>
       </div>
       <button class="btn sm" onclick="closeDrawer()">关闭</button>
     </div>
@@ -2669,7 +2877,11 @@ function openSettings() {
 
     ${Object.entries(o).map(([k, opts]) => `
       <div class="task-panel">
-        <div style="font-weight:600;font-size:15px">${k === "驱动AI" ? "驱动 AI 引擎" : "剪辑工具"}</div>
+        <div class="opt-hd">
+          <div style="font-weight:600;font-size:15px">${k === "驱动AI" ? "驱动 AI 引擎" : "基础剪辑工具"}</div>
+          <span class="pill">${k === "驱动AI" ? "单选" : "互斥单选"}</span>
+        </div>
+        ${k === "剪辑工具" ? `<div class="dim" style="font-size:12px;margin-top:3px">负责切片裁剪、拼接与基础字幕，二选一；下方动效包装可独立叠加开启。</div>` : ""}
         <div class="opt-grid">
           ${opts.map(x => `
             <button class="opt-card ${x.值 === cur[k] ? "on" : ""}" onclick="pickSetting('${k}','${esc(x.值)}',${!!x.已安装})">
@@ -2680,6 +2892,44 @@ function openSettings() {
         </div>
       </div>
     `).join("")}
+
+    <div class="task-panel">
+      <div class="opt-hd">
+        <div style="font-weight:600;font-size:15px">动效包装增强</div>
+        <span class="pill me">可叠加多选</span>
+      </div>
+      <div class="dim" style="font-size:12px;margin-top:3px">独立于基础剪辑工具，可与 ffmpeg 等基础剪辑组合使用（当前生效：<b>${esc(engineSummary())}</b>）。</div>
+      <div class="opt-grid">
+        ${mos.map(x => `
+          <button class="opt-card multi ${x.开启 ? "on" : ""}" onclick="toggleMotion('${esc(x.值)}',${!x.开启},${!!x.已安装})">
+            <b>
+              <span style="display:inline-flex;align-items:center;gap:7px">
+                <span class="opt-chk">${x.开启 ? ic("check", 11) : ""}</span>
+                ${esc(x.值)}
+              </span>
+              <span class="pill ${x.开启 ? "ok" : x.已安装 ? "" : "bad"}">${x.开启 ? "已叠加" : x.已安装 ? "已安装" : "未装"}</span>
+            </b>
+            <div class="dim" style="font-size:12px;margin-top:5px">${esc(x.说明 || "")}</div>
+          </button>
+        `).join("")}
+      </div>
+    </div>
+
+    <div class="task-panel">
+      <div class="opt-hd">
+        <div style="font-weight:600;font-size:15px">发布目标账号标注</div>
+        <span class="pill">${esc(browserName)} 登录态</span>
+      </div>
+      <div class="dim" style="font-size:12px;margin:3px 0 10px">标注每个平台的目标账号昵称（仅作发布前防发错核对，绝不存密码）；发片时 AI 会核对浏览器当前登录账号。</div>
+      ${plats.map(pl => `
+        <div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">
+          <b style="min-width:54px">${esc(pl)}</b>
+          <input type="text" id="set-acct-${esc(pl)}" style="flex:1;min-width:160px;padding:7px 10px;font-size:13px" value="${esc(accts[pl] || "")}" placeholder="填写账号昵称，如：我的主号（留空则按浏览器当前登录态）">
+          <button class="btn sm" onclick="saveAccountName('${esc(pl)}','set-acct-${esc(pl)}')">保存</button>
+          <button class="btn sm" onclick="openPlat('${esc(pl)}','后台')">核对账号 ${ic("ext", 12)}</button>
+        </div>
+      `).join("")}
+    </div>
 
     <div class="task-panel">
       <div style="font-weight:600;font-size:15px">AI 代审开关（默认全关，由你把关）</div>
@@ -2696,6 +2946,40 @@ function openSettings() {
     </div>`;
   $("#drawer").classList.add("open");
   $("#mask").style.display = "block";
+}
+
+async function toggleMotion(val, on, installed) {
+  if (on && !installed) {
+    modal(`开启「${val}」动效包装？`, `注意：本机尚未检测到 ${esc(val)} 渲染依赖，请先完成安装后再渲染。仍要开启配置吗？`, "仍要开启", async () => {
+      await act({ 动作: "动效开关", 值: val, 开启: true });
+      if (openKind === "settings") openSettings();
+    });
+    return;
+  }
+  await act({ 动作: "动效开关", 值: val, 开启: on });
+  if (openKind === "settings") openSettings();
+}
+
+async function saveAccountName(plat, inputId) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  const ok = await act({ 动作: "保存账号", 平台: plat, 账号: inp.value.trim() });
+  if (ok && openKind === "settings") openSettings();
+}
+
+function abortAiTask() {
+  const stale = liveStaleSec();
+  modal(
+    stale >= 120 ? "强制终止疑似卡住的任务？" : "终止当前运行中的 AI 任务？",
+    `当前任务已运行，最近一次输出距今 <b>${stale} 秒</b>。<br><br>终止后会立刻结束后台子进程并释放任务锁，已写入 SQLite 的前序进度会安全保留，稍后可随时重新触发。`,
+    "确认终止",
+    async () => {
+      aiStarting = null;
+      await act({ 动作: "终止任务" }, "已终止当前任务");
+      pollLive();
+    },
+    true
+  );
 }
 
 function pickSetting(k, v, installed) {
@@ -2933,14 +3217,28 @@ function data() {
 }
 
 function platTable(ps, tier) {
-  return `<table><tr><th>平台</th><th>发布状态</th><th>作品链接</th><th>核心指标 (${tier})</th></tr>${ps.map(p => {
+  return `<table><tr><th>平台与账号</th><th>定时发布时间</th><th>发布状态</th><th>后台与指标 (${tier})</th></tr>${ps.map(p => {
     const m = (p.数据 || {})[tier] || null;
-    const link = p.作品链接 ? `<a href="${esc(p.作品链接)}" target="_blank">打开作品 ${ic("ext", 12)}</a>` : `<a onclick="openPlat('${esc(p.平台)}','后台')">去创作者后台 ${ic("ext", 12)}</a>`;
+    const link = p.作品链接
+      ? `<a href="${esc(p.作品链接)}" target="_blank">打开作品 ${ic("ext", 12)}</a>`
+      : `<a onclick="openPlat('${esc(p.平台)}','后台')">核对创作者后台 ${ic("ext", 12)}</a>`;
+    const schedHtml = p.发布时间
+      ? `<div class="num" style="font-weight:600;color:#ffffff" title="${esc(p.发布时间)}">${esc(hm(p.发布时间))}</div><div class="dim" style="font-size:11px">已锁定时槽</div>`
+      : p.预计排期
+      ? `<div class="num" style="font-weight:600;color:#7dd3fc" title="${esc(p.预计排期)}">预计 ${esc(hm(p.预计排期))}</div><div class="dim" style="font-size:11px">排队设定中</div>`
+      : `<span class="dim">按空档自动排期</span>`;
+    const stCls = p.状态 === "已发布" || p.状态 === "已定时" ? "ok" : p.状态 === "待发布" ? "ai" : p.状态 === "需人工" ? "err" : "";
     return `<tr>
-      <td><b>${esc(p.平台)}</b></td>
-      <td><span class="pill ${p.状态 === "已发布" || p.状态 === "已定时" ? "ok" : ""}">${esc(p.状态)}${p.发布时间 ? " · " + hm(p.发布时间) : ""}</span></td>
-      <td>${link}</td>
-      <td class="num">${m ? `播放 <b>${fmt(m.播放)}</b> · 完播 <b>${fmt(m.完播率, 1)}</b> · 点赞 ${fmt(m.点赞)} · 涨粉 +${fmt(m.涨粉)}` : '<span class="dim">等待到点采集</span>'}</td>
+      <td>
+        <div style="font-weight:600;color:#ffffff">${esc(p.平台)}</div>
+        <div class="dim" style="font-size:11.5px;margin-top:2px">${esc(acctDisplay(p.平台, p.目标账号))}</div>
+      </td>
+      <td>${schedHtml}</td>
+      <td><span class="pill ${stCls}">${esc(p.状态)}</span></td>
+      <td class="num">
+        <div>${link}</div>
+        <div class="dim" style="font-size:11.5px;margin-top:3px">${m ? `播放 <b style="color:#fff">${fmt(m.播放)}</b> · 完播 <b>${fmt(m.完播率, 1)}</b> · 点赞 ${fmt(m.点赞)} · 涨粉 +${fmt(m.涨粉)}` : "等待到点采集"}</div>
+      </td>
     </tr>`;
   }).join("")}</table>`;
 }
@@ -3301,7 +3599,7 @@ function toggleTag(key, t) {
 }
 function renderDrawerKeep() {
   const keep = {};
-  document.querySelectorAll("#drawer textarea,#drawer input[type=text]").forEach(e => { if (e.id) keep[e.id] = e.value; });
+  document.querySelectorAll("#drawer textarea,#drawer input[type=text],#drawer input[type=datetime-local]").forEach(e => { if (e.id) keep[e.id] = e.value; });
   renderDrawer();
   for (const [id, v] of Object.entries(keep)) { const e = document.getElementById(id); if (e) e.value = v; }
 }
@@ -3472,17 +3770,38 @@ function nextBox(x) {
     case "auth": {
       const ready = activePubs(ps).filter(p => p.状态 === "草稿" && p.封面竖文件 && p.封面横文件);
       const p0 = ready[0] || ps[0];
+      const browserName = (S.配置 && S.配置.发布浏览器) || "浏览器";
       ready.forEach(p => { if (pubSel[p.publish_id] === undefined) pubSel[p.publish_id] = true; });
       return `<div class="task-panel me">
-        <div class="task-lead">第四步 · 核对标题与封面，确认定时发布</div>
+        <div class="task-lead">第四步 · 核对发布账号、定时时间与封面</div>
         <div class="covers" style="grid-template-columns:repeat(auto-fill,minmax(150px,190px))">
           ${p0.封面竖文件 ? `<div class="cov" style="cursor:default"><img src="${file(p0.封面竖文件)}"><div class="dim"><span>竖版 3:4</span></div></div>` : ""}
           ${p0.封面横文件 ? `<div class="cov land" style="cursor:default"><img src="${file(p0.封面横文件)}"><div class="dim"><span>横版 4:3</span></div></div>` : ""}
         </div>
-        ${ready.map(p => `<div class="plat-sec">
-          <h4><input type="checkbox" ${pubSel[p.publish_id] ? "checked" : ""} onchange="pubSel['${esc(p.publish_id)}']=this.checked"> 发布到 ${esc(p.平台)}</h4>
-          ${copyForm(p)}
-        </div>`).join("")}
+        ${ready.map(p => {
+          const dtVal = toDatetimeLocal(p.发布时间 || p.预计排期);
+          return `<div class="plat-sec">
+            <h4><input type="checkbox" ${pubSel[p.publish_id] ? "checked" : ""} onchange="pubSel['${esc(p.publish_id)}']=this.checked"> 发布到 ${esc(p.平台)} <span class="pill ok" style="margin-left:auto">仅定时 · 绝不立即发</span></h4>
+            <div class="pub-plan-box">
+              <div class="pub-plan-row">
+                <span class="pub-plan-k">目标账号</span>
+                <div class="pub-plan-v">
+                  <input type="text" id="acct-${esc(p.publish_id)}" style="flex:1;min-width:150px;padding:6px 10px;font-size:12.5px" value="${esc(p.目标账号 || "")}" placeholder="默认发往 ${esc(browserName)} 当前登录账号（可填昵称防发错）">
+                  <button class="btn xs" onclick="saveAccountName('${esc(p.平台)}','acct-${esc(p.publish_id)}')">保存备注</button>
+                  <button class="btn xs" onclick="openPlat('${esc(p.平台)}','后台')">核对账号 ${ic("ext", 12)}</button>
+                </div>
+              </div>
+              <div class="pub-plan-row">
+                <span class="pub-plan-k">定时时间</span>
+                <div class="pub-plan-v">
+                  <input type="datetime-local" id="pt-${esc(p.publish_id)}" style="max-width:220px;padding:6px 10px;font-size:12.5px" value="${esc(dtVal)}">
+                  <span class="dim" style="font-size:11.5px">${p.发布时间 ? "已指定定时时间" : p.预计排期 ? `默认下一空档 ${esc(hm(p.预计排期))}，可直接修改` : "可自选时间或按默认空档"}</span>
+                </div>
+              </div>
+            </div>
+            ${copyForm(p)}
+          </div>`;
+        }).join("")}
         <div class="btns" style="margin-top:18px">
           <button class="btn pri" onclick="authorize('${id}')">${ic("clock", 14)} 确认排期定时发布</button>
           <button class="btn bad" onclick="discard('${id}')">不发这条</button>
@@ -3491,10 +3810,25 @@ function nextBox(x) {
     }
     case "pub":
     case "data": {
-      const pubTitle = x.state === "err" ? "当前发布状态" : x.col === "data" ? "已发布上线" : "已设好平台定时发布";
+      const nonDraft = ps.filter(p => p.状态 !== "草稿");
+      const waitingPub = activePubs(ps).some(p => p.状态 === "待发布");
+      const pubTitle = x.state === "err"
+        ? "当前发布状态（需人工处理）"
+        : x.col === "data"
+        ? "已发布上线"
+        : waitingPub
+        ? "正在排队设定平台定时发布"
+        : "已设好平台定时发布";
+      const receipts = nonDraft.filter(p => p.上次核对);
       return `<div class="task-panel">
-        <div class="task-lead">${pubTitle}</div>
-        ${platTable(ps.filter(p => p.状态 !== "草稿"), dataTier)}
+        <div class="task-lead" style="justify-content:space-between">
+          <span>${waitingPub && x.state !== "err" ? '<span class="dot busy" style="margin-right:6px"></span>' : ""}${pubTitle}</span>
+          <button class="btn xs" onclick="openSettings()">${ic("settings", 12)} 账号备注</button>
+        </div>
+        ${platTable(nonDraft, dataTier)}
+        ${receipts.map(p => `<div class="pub-receipt">
+          <b>${esc(p.平台)} 平台核对回执</b>${p.上次核对时间 ? ` <span style="opacity:0.75">(${esc(hm(p.上次核对时间))})</span>` : ""}：${esc(p.上次核对)}
+        </div>`).join("")}
       </div>`;
     }
     default:
@@ -3931,9 +4265,30 @@ function authorize(id) {
   const sel = ready.filter(p => pubSel[p.publish_id]);
   if (!sel.length) { toast("请至少勾选一个平台", false); return; }
   if (sel.some(p => dirty[p.publish_id])) { toast("请先点击「保存文案改动」", false); return; }
-  modal("确认排期定时发布？", `${sel.map(p => `<b style="color:#fff">${esc(p.平台)}</b>：${esc(p.标题)}`).join("<br>")}<br><br>系统会自动排入最近空档（${esc(((S.配置.发布排期 || {}).时间点 || []).join(" / "))}）并设为<b style="color:#7dd3fc">定时发布</b>，绝不会立即发出。`, "确认定时发布", async () => {
+  const plan = sel.map(p => {
+    const ptEl = document.getElementById("pt-" + p.publish_id);
+    const acEl = document.getElementById("acct-" + p.publish_id);
+    const chosenTime = (ptEl && ptEl.value) ? ptEl.value : toDatetimeLocal(p.发布时间 || p.预计排期);
+    const acctVal = acEl ? acEl.value.trim() : (p.目标账号 || "");
+    return { p, chosenTime, acctVal };
+  });
+  const summaryHtml = plan.map(({ p, chosenTime, acctVal }) => `
+    <div style="padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle);margin-bottom:8px">
+      <div><b style="color:#fff">${esc(p.平台)}</b> · ${esc(p.标题)}</div>
+      <div style="margin-top:4px;font-size:12.5px">发布账号：<b style="color:#e2e8f0">${esc(acctDisplay(p.平台, acctVal))}</b></div>
+      <div style="margin-top:2px;font-size:12.5px">定时时间：<b style="color:#7dd3fc" class="num">${esc(chosenTime ? chosenTime.replace("T", " ") : "自动排入下一空档")}</b></div>
+    </div>
+  `).join("");
+  modal("请核对发布账号与定时时间", `${summaryHtml}<div style="margin-top:8px">确认后系统仅设为<b style="color:#7dd3fc">定时发布</b>，绝不会立即发出。</div>`, "确认定时发布", async () => {
     let ok = true;
-    for (const p of sel) {
+    for (const { p, chosenTime, acctVal } of plan) {
+      if (acctVal !== (p.目标账号 || "")) {
+        await post({ 动作: "保存账号", 平台: p.平台, 账号: acctVal });
+      }
+      if (chosenTime) {
+        const ut = await post({ 动作: "改文案", id: p.publish_id, 字段: { 发布时间: chosenTime } });
+        if (!ut.成功) { toast(p.平台 + " 定时时间：" + (ut.输出 || ut.错误), false); ok = false; continue; }
+      }
       const j = await post({ 动作: "发布状态", id: p.publish_id, 状态: "待发布" });
       ok &= !!j.成功;
       if (!j.成功) toast(p.平台 + "：" + (j.输出 || j.错误), false);
@@ -3954,11 +4309,11 @@ function discard(id) {
 /* ================= 实时轮询、计时器与 ⌘V 粘贴视频 ================= */
 let pollTimer = null;
 async function pollLive() {
-  try { L = await (await fetch("/api/live")).json(); } catch (e) { L = { 错误: 1 }; }
+  try { L = await (await fetch("/api/live")).json(); lastLiveFetchMs = Date.now(); } catch (e) { L = { 错误: 1 }; }
   if (L && L.在干活) aiStarting = null;
   else if (aiStarting && Date.now() - aiStarting.startedAt > 12000) aiStarting = null;
   renderLiveSide();
-  const sig = JSON.stringify([L && L.在干活, L && L.环节, L && L.对象, L && L.实时进度, L && L.下一步 && L.下一步.环节]);
+  const sig = JSON.stringify([L && L.在干活, L && L.环节, L && L.对象, L && L.下一步 && L.下一步.环节]);
   const idle = !openId && !$("#drawer").classList.contains("open") && !picked.size && $("#modal").style.display !== "flex" && !searchQ;
   if (S && wasBusy !== null && wasBusy !== !!(L && L.在干活)) {
     const justFinished = wasBusy && !(L && L.在干活);
@@ -3978,8 +4333,17 @@ async function pollLive() {
   } else if (S && sig !== liveSig && page === "board" && idle) {
     render();
   } else if (L && L.在干活) {
-    const ln = $("#ai-live-line");
-    if (ln && L.实时进度) ln.textContent = L.实时进度;
+    // 热更新 2 行执行流与活跃心跳，零页面闪烁
+    const sb = $("#ai-stream-box");
+    if (sb) sb.innerHTML = renderAiStreamHtml(L, L.实时进度 || `正在处理 ${(L.对象 || []).join("、") || "当前视频"}…`);
+    const hb = $("#ai-heartbeat");
+    const stale = liveStaleSec();
+    if (hb) hb.innerHTML = renderHeartbeatHtml(stale);
+    const ab = $("#ai-abort-btn");
+    if (ab) {
+      ab.className = stale >= 120 ? "btn sm bad cta-pulse" : "btn sm";
+      ab.innerHTML = `${ic("x", 13)} ${stale >= 120 ? "强制终止" : "停止任务"}`;
+    }
   }
   liveSig = sig;
   wasBusy = !!(L && L.在干活);
@@ -3988,7 +4352,7 @@ async function pollLive() {
 }
 setTimeout(pollLive, 250);
 
-// 实时每秒刷新已运行计时器
+// 实时每秒刷新已运行计时器与活跃/卡顿心跳检测
 setInterval(() => {
   const el = $("#ai-elapsed");
   if (!el) return;
@@ -3996,6 +4360,16 @@ setInterval(() => {
   if (startMs) {
     const sec = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
     el.textContent = "已运行 " + (fmtClock(sec) || "00:00");
+  }
+  const hb = $("#ai-heartbeat");
+  if (hb) {
+    const stale = liveStaleSec();
+    hb.innerHTML = renderHeartbeatHtml(stale);
+    const ab = $("#ai-abort-btn");
+    if (ab && stale >= 120 && !ab.classList.contains("bad")) {
+      ab.className = "btn sm bad cta-pulse";
+      ab.innerHTML = `${ic("x", 13)} 强制终止`;
+    }
   }
 }, 1000);
 

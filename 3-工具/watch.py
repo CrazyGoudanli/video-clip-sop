@@ -126,6 +126,12 @@ def end_line(logf):
         item = d.get("item") if isinstance(d.get("item"), dict) else {}
         if item.get("type") == "agent_message" and isinstance(item.get("text"), str):  # Codex
             texts.append(item["text"])
+        if d.get("type") in ("message_end", "turn_end"):                       # Pi --mode json
+            msg = d.get("message") if isinstance(d.get("message"), dict) else {}
+            if msg.get("role") == "assistant":
+                for c in (msg.get("content") or []):
+                    if isinstance(c, dict) and c.get("type") == "text" and isinstance(c.get("text"), str):
+                        texts.append(c["text"])
     found = []
     for t in texts:
         found += re.findall(r"【(?:完成|需人工|失败|无事)】[^\n]*", t)

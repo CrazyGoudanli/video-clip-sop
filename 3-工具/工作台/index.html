@@ -1408,7 +1408,7 @@ tr:last-child td { border-bottom: 0; }
   top: 12px;
   right: 12px;
   bottom: 12px;
-  width: min(720px, calc(100vw - 24px));
+  width: min(780px, calc(100vw - 24px));
   background: #10131d;
   border: 1px solid var(--border-mid);
   border-radius: 20px;
@@ -1732,6 +1732,131 @@ input:focus, textarea:focus { outline: none; border-color: rgba(56, 189, 248, 0.
   line-height: 1.6;
 }
 
+/* 成品 + 双封面 + 文案一体化舞台预览 */
+.showcase-grid {
+  display: grid;
+  grid-template-columns: minmax(210px, 260px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 680px) { .showcase-grid { grid-template-columns: 1fr; } }
+.showcase-vid-box {
+  background: #06080e;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.showcase-vid-box video {
+  width: 100%;
+  max-height: 390px;
+  border: 0;
+  border-radius: 0;
+  background: #05070c;
+  display: block;
+}
+.showcase-vid-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.02);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.showcase-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.showcase-covs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.sc-cov {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 6px;
+  cursor: zoom-in;
+  transition: border-color 140ms, transform 140ms;
+}
+.sc-cov:hover { border-color: rgba(56, 189, 248, 0.55); transform: translateY(-1px); }
+.sc-cov img {
+  width: 100%;
+  height: 148px;
+  object-fit: contain;
+  background: #06080e;
+  border-radius: 7px;
+  display: block;
+}
+.sc-cov-cap {
+  margin-top: 5px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+.sc-copy-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.sc-copy-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.sc-copy-title { font-size: 14px; font-weight: 600; color: #ffffff; line-height: 1.45; }
+.sc-copy-desc { font-size: 12.5px; color: var(--text-secondary); line-height: 1.6; white-space: pre-wrap; max-height: 92px; overflow-y: auto; }
+.sc-copy-tags { font-size: 12px; color: #7dd3fc; line-height: 1.5; word-break: break-word; }
+
+#lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 6, 10, 0.86);
+  backdrop-filter: blur(8px);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  z-index: 65;
+  cursor: zoom-out;
+}
+#lightbox img {
+  max-width: min(92vw, 960px);
+  max-height: 82vh;
+  border-radius: 12px;
+  border: 1px solid var(--border-mid);
+  box-shadow: var(--shadow-float);
+  object-fit: contain;
+  background: #06080e;
+}
+#lightbox .lb-cap {
+  font-size: 13px;
+  color: #e2e8f0;
+  background: rgba(19, 23, 34, 0.9);
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+}
+
 .tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
 .tag {
   border: 1px solid var(--border-subtle);
@@ -1843,6 +1968,7 @@ summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; font-w
 <div id="drawer"></div>
 <div class="bulk" id="bulk"></div>
 <div id="modal"><div class="box" id="mbox"></div></div>
+<div id="lightbox" onclick="closeLightbox()"><img id="lb-img" alt=""><div class="lb-cap" id="lb-cap"></div></div>
 <div id="toast"></div>
 
 <script>
@@ -1906,8 +2032,100 @@ const hashPage = () => { const h = location.hash.slice(1); return PAGES.includes
 
 let S = null, L = null, page = hashPage();
 let feedTab = "todo", gateFilter = "", searchQ = "", uploadMsg = "", aiStarting = null, ovFilter = "all", ovSearch = "";
-let openId = null, openKind = null, picked = new Set(), coverSel = {}, dirty = {}, flashId = null, tagSel = {}, dataTier = "72h", dataPlat = "", pubSel = {};
+let openId = null, openKind = null, picked = new Set(), coverSel = {}, dirty = {}, flashId = null, tagSel = {}, dataTier = "72h", dataPlat = "", pubSel = {}, vidVerSel = {};
 let wasBusy = null, liveSig = "", lastLiveFetchMs = 0;
+
+function openLightbox(src, cap) {
+  const lb = $("#lightbox");
+  if (!lb) return;
+  $("#lb-img").src = src;
+  $("#lb-cap").textContent = cap || "点击任意处关闭预览";
+  lb.style.display = "flex";
+}
+function closeLightbox() {
+  const lb = $("#lightbox");
+  if (lb) lb.style.display = "none";
+}
+function switchVidVer(cid, path) {
+  vidVerSel[cid] = path;
+  const v = document.getElementById("sc-vid-" + cid);
+  if (v) {
+    v.poster = "/thumb?path=" + encodeURIComponent(path) + "&at=2";
+    v.src = file(path);
+    v.load();
+  }
+  const nm = document.getElementById("sc-vname-" + cid);
+  if (nm) nm.textContent = path.split("/").pop();
+  document.querySelectorAll(`[data-ver-cid="${cid}"]`).forEach(b => b.classList.toggle("on", b.dataset.verPath === path));
+}
+async function copyPubText(pid) {
+  const p = (S && S.发布 || []).find(x => x.publish_id === pid);
+  if (!p) return;
+  const text = [p.标题, p.简介, p.标签].filter(Boolean).join("\n\n");
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("已复制标题、简介与话题标签");
+  } catch (e) {
+    toast("复制失败，请手动选中文字", false);
+  }
+}
+
+function mediaShowcasePanel(k, ps, opts = {}) {
+  const vers = (k.成片版本 && k.成片版本.length) ? k.成片版本 : (k.成片 ? [{ 名称: "主成片", 路径: k.成片, 默认: true }] : []);
+  const activePath = (vidVerSel[k.clip_id] && vers.some(v => v.路径 === vidVerSel[k.clip_id])) ? vidVerSel[k.clip_id] : (vers[0] ? vers[0].路径 : "");
+  const actP = activePubs(ps);
+  const pCov = actP.find(p => p.封面竖文件 || p.封面横文件) || ps.find(p => p.封面竖文件 || p.封面横文件) || actP[0] || ps[0] || null;
+  const vCov = (pCov && pCov.封面竖文件) || (k.封面候选 && k.封面候选[0]) || "";
+  const hCov = (pCov && pCov.封面横文件) || "";
+  const showCopy = opts.showCopy !== false && pCov && (pCov.标题 || pCov.简介 || pCov.标签);
+  if (!activePath && !vCov && !hCov) return "";
+  const posterUrl = activePath ? ("/thumb?path=" + encodeURIComponent(activePath) + "&at=2") : (k.视频缩略图 || "");
+  const posterAttr = posterUrl ? `poster="${esc(posterUrl)}"` : "";
+  return `<div class="task-panel">
+    <div class="task-lead" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <span style="display:inline-flex;align-items:center;gap:8px">
+        ${ic("play", 15)} ${esc(opts.title || "成品与封面预览")}
+        ${k.成片时长_秒 ? `<span class="pill num">${Math.round(k.成片时长_秒)}s</span>` : ""}
+      </span>
+      <div class="btns">
+        ${vers.length > 1 ? `<div class="seg">${vers.map(v => `<button class="${v.路径 === activePath ? "on" : ""}" data-ver-cid="${esc(k.clip_id)}" data-ver-path="${esc(v.路径)}" onclick="switchVidVer('${esc(k.clip_id)}','${esc(v.路径)}')">${esc(v.名称)}</button>`).join("")}</div>` : ""}
+        ${activePath ? `<button class="btn xs" onclick="reveal('${esc(activePath)}')">${ic("folder", 12)} 定位视频</button>` : ""}
+      </div>
+    </div>
+    <div class="showcase-grid">
+      <div class="showcase-vid-box">
+        ${activePath
+          ? `<video id="sc-vid-${esc(k.clip_id)}" controls playsinline preload="metadata" ${posterAttr} src="${file(activePath)}"></video>
+             <div class="showcase-vid-foot">
+               <span id="sc-vname-${esc(k.clip_id)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(activePath.split("/").pop())}</span>
+               <span class="num" style="flex:none">${k.成片时长_秒 ? Math.round(k.成片时长_秒) + "s" : ""}</span>
+             </div>`
+          : `<div style="padding:36px 16px;text-align:center" class="dim">暂无本地成片文件</div>`}
+      </div>
+      <div class="showcase-side">
+        ${(vCov || hCov) ? `<div class="showcase-covs">
+          ${vCov ? `<div class="sc-cov" onclick="openLightbox('${file(vCov)}','竖版封面 3:4 · 点击关闭')">
+            <img src="${file(vCov)}" alt="竖版封面">
+            <div class="sc-cov-cap"><span>${pCov && pCov.封面竖文件 ? "竖版封面" : "候选封面"}</span><span>3:4 · 放大</span></div>
+          </div>` : ""}
+          ${hCov ? `<div class="sc-cov" onclick="openLightbox('${file(hCov)}','横版封面 4:3 · 点击关闭')">
+            <img src="${file(hCov)}" alt="横版封面">
+            <div class="sc-cov-cap"><span>横版封面</span><span>4:3 · 放大</span></div>
+          </div>` : ""}
+        </div>` : ""}
+        ${showCopy ? `<div class="sc-copy-card">
+          <div class="sc-copy-hd">
+            <span>${esc(pCov.平台)} 发布文案</span>
+            <button class="btn xs" onclick="copyPubText('${esc(pCov.publish_id)}')">复制文案</button>
+          </div>
+          <div class="sc-copy-title">${esc(pCov.标题)}</div>
+          ${pCov.简介 ? `<div class="sc-copy-desc">${esc(pCov.简介)}</div>` : ""}
+          ${pCov.标签 ? `<div class="sc-copy-tags">${esc(pCov.标签)}</div>` : ""}
+        </div>` : ""}
+      </div>
+    </div>
+  </div>`;
+}
 
 function engineSummary() {
   const base = (S && S.配置 && S.配置.剪辑工具) || "ffmpeg";
@@ -3772,12 +3990,9 @@ function nextBox(x) {
       const p0 = ready[0] || ps[0];
       const browserName = (S.配置 && S.配置.发布浏览器) || "浏览器";
       ready.forEach(p => { if (pubSel[p.publish_id] === undefined) pubSel[p.publish_id] = true; });
-      return `<div class="task-panel me">
-        <div class="task-lead">第四步 · 核对发布账号、定时时间与封面</div>
-        <div class="covers" style="grid-template-columns:repeat(auto-fill,minmax(150px,190px))">
-          ${p0.封面竖文件 ? `<div class="cov" style="cursor:default"><img src="${file(p0.封面竖文件)}"><div class="dim"><span>竖版 3:4</span></div></div>` : ""}
-          ${p0.封面横文件 ? `<div class="cov land" style="cursor:default"><img src="${file(p0.封面横文件)}"><div class="dim"><span>横版 4:3</span></div></div>` : ""}
-        </div>
+      return `${mediaShowcasePanel(k, ps, { title: "成片与双封面最终预览", showCopy: false })}
+      <div class="task-panel me">
+        <div class="task-lead">第四步 · 核对发布账号、定时时间与文案</div>
         ${ready.map(p => {
           const dtVal = toDatetimeLocal(p.发布时间 || p.预计排期);
           return `<div class="plat-sec">
@@ -3820,7 +4035,8 @@ function nextBox(x) {
         ? "正在排队设定平台定时发布"
         : "已设好平台定时发布";
       const receipts = nonDraft.filter(p => p.上次核对);
-      return `<div class="task-panel">
+      return `${mediaShowcasePanel(k, ps, { title: "成片视频、封面与发布文案", showCopy: true })}
+      <div class="task-panel">
         <div class="task-lead" style="justify-content:space-between">
           <span>${waitingPub && x.state !== "err" ? '<span class="dot busy" style="margin-right:6px"></span>' : ""}${pubTitle}</span>
           <button class="btn xs" onclick="openSettings()">${ic("settings", 12)} 账号备注</button>
@@ -3832,7 +4048,7 @@ function nextBox(x) {
       </div>`;
     }
     default:
-      return `<div class="task-panel"><div class="task-lead">${esc(x.label)}</div><div class="dim">该环节由 AI 自动处理，完成后会推进到下一步。</div></div>`;
+      return `${k.成片 ? mediaShowcasePanel(k, ps, { title: "当前成片预览", showCopy: true }) : ""}<div class="task-panel"><div class="task-lead">${esc(x.label)}</div><div class="dim">该环节由 AI 自动处理，完成后会推进到下一步。</div></div>`;
   }
 }
 
@@ -4400,7 +4616,8 @@ addEventListener("paste", e => {
 
 addEventListener("keydown", e => {
   if (e.key === "Escape") {
-    if ($("#modal").style.display === "flex") closeModal();
+    if ($("#lightbox") && $("#lightbox").style.display === "flex") closeLightbox();
+    else if ($("#modal").style.display === "flex") closeModal();
     else if ($("#drawer").classList.contains("open")) closeDrawer();
   }
 });

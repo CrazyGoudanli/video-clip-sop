@@ -75,6 +75,32 @@ def cover_candidates(folder):
     return sorted(str(p.relative_to(ROOT)) for p in d.iterdir() if p.suffix.lower() in IMG_EXT)
 
 
+def clip_videos(folder, primary_rel):
+    """列出该成片文件夹里所有可播放成片(含主成片与 Remotion 动效版等变体)。"""
+    out, seen = [], set()
+    if primary_rel:
+        seen.add(primary_rel)
+        lbl = "Remotion 动效版" if "remotion" in primary_rel.lower() else "主成片"
+        out.append({"名称": lbl, "路径": primary_rel, "默认": True})
+    if folder:
+        d = ROOT / os.path.expanduser(folder)
+        try:
+            d.resolve().relative_to(ROOT.resolve())
+        except ValueError:
+            d = None
+        if d and d.is_dir():
+            for p in sorted(d.iterdir()):
+                if not p.is_file() or p.name.startswith(".") or p.suffix.lower() not in VIDEO_EXT:
+                    continue
+                rp = rel(str(p))
+                if not rp or rp in seen:
+                    continue
+                seen.add(rp)
+                lbl = "Remotion 动效版" if "remotion" in p.name.lower() else p.stem[-18:]
+                out.append({"名称": lbl, "路径": rp, "默认": False})
+    return out
+
+
 def _cover_dir(folder, sub):
     if not folder:
         return None
@@ -292,6 +318,7 @@ def state():
         s0 = secs(k["起始"])
         k["预览"] = {"文件": src, "起": s0, "止": secs(k["结束"])}
         k["成片"] = rel(k.get("成片文件"))
+        k["成片版本"] = clip_videos(k.get("本地文件夹"), k["成片"])
         if k["成片"]:
             k["视频缩略图"] = f"/thumb?path={quote(k['成片'])}&at=2"
         elif src:

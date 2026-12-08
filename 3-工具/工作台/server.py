@@ -17,10 +17,13 @@
   - 工作台里点的按钮,一律记为 --by 人工,备注"工作台"。
 只用 Python 标准库。
 """
-import argparse, base64, json, mimetypes, os, re, secrets, shutil, socket, sqlite3, subprocess, sys, threading, time, webbrowser
+import argparse, base64, hashlib, json, mimetypes, os, re, secrets, shutil, signal, socket, sqlite3, subprocess, sys, threading, time, webbrowser
+from datetime import datetime, timedelta
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
-from urllib.parse import urlparse, parse_qs, unquote
+from urllib.parse import urlparse, parse_qs, unquote, quote
+
+os.environ["PATH"] = os.pathsep.join([str(Path.home() / ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", os.environ.get("PATH", "")])
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -183,6 +186,32 @@ def cover_candidates(folder):
     return sorted(str(p.relative_to(ROOT)) for p in d.iterdir() if p.suffix.lower() in IMG_EXT)
 
 
+def clip_videos(folder, primary_rel):
+    """列出该成片文件夹里所有可播放成片(含主成片与 Remotion 动效版等变体)。"""
+    out, seen = [], set()
+    if primary_rel:
+        seen.add(primary_rel)
+        lbl = "Remotion 动效版" if "remotion" in primary_rel.lower() else "主成片"
+        out.append({"名称": lbl, "路径": primary_rel, "默认": True})
+    if folder:
+        d = ROOT / os.path.expanduser(folder)
+        try:
+            d.resolve().relative_to(ROOT.resolve())
+        except ValueError:
+            d = None
+        if d and d.is_dir():
+            for p in sorted(d.iterdir()):
+                if not p.is_file() or p.name.startswith(".") or p.suffix.lower() not in VIDEO_EXT:
+                    continue
+                rp = rel(str(p))
+                if not rp or rp in seen:
+                    continue
+                seen.add(rp)
+                lbl = "Remotion 动效版" if "remotion" in p.name.lower() else p.stem[-18:]
+                out.append({"名称": lbl, "路径": rp, "默认": False})
+    return out
+
+
 def _cover_dir(folder, sub):
     if not folder:
         return None
@@ -267,8 +296,38 @@ def watch_state():
     return out
 
 
+_PROBE_CACHE = {}
+
+
+def _probe_video(p):
+    """快速读取视频时长与分辨率并做内存缓存,供工作台卡片显示封面与规格。"""
+    try:
+        st = p.stat()
+    except OSError:
+        return {"时长秒": 0, "分辨率": ""}
+    key = (str(p), st.st_size, int(st.st_mtime))
+    if key in _PROBE_CACHE:
+        return _PROBE_CACHE[key]
+    meta = {"时长秒": 0, "分辨率": ""}
+    try:
+        r = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-show_entries", "stream=codec_type,width,height", "-of", "json", str(p)],
+            capture_output=True, text=True, timeout=8
+        )
+        if r.returncode == 0:
+            d = json.loads(r.stdout or "{}")
+            dur = float((d.get("format") or {}).get("duration") or 0)
+            v = next((s for s in (d.get("streams") or []) if s.get("codec_type") == "video"), {})
+            w, h = v.get("width"), v.get("height")
+            meta = {"时长秒": round(dur), "分辨率": f"{w}×{h}" if w and h else ""}
+    except Exception:
+        pass
+    _PROBE_CACHE[key] = meta
+    return meta
+
+
 def inbox_files():
-    """待加工根目录里还没整理的录像:录制/拷贝中、排队、整理中。"""
+    """待加工根目录里还没整理的录像:录制/拷贝中、排队、整理中,附带缩略图与视频规格。"""
     inbox = db.folder("待加工目录", "待加工")
     lock = ROOT / "data" / ".watch.lock"
     busy = []
@@ -285,9 +344,68 @@ def inbox_files():
             if f.is_file() and not f.name.startswith(".") and f.suffix.lower() in VIDEO_EXT:
                 st = f.stat()
                 age = time.time() - st.st_mtime
-                out.append({"文件": f.name, "大小MB": round(st.st_size / 1e6), "状态": "整理中" if f.name in busy else
-                            ("还在写入" if age < 600 else "排队"), "可开始秒": max(0, int(600 - age))})
+                rel_p = rel(str(f)) or f"待加工/{f.name}"
+                meta = _probe_video(f)
+                dur = meta["时长秒"]
+                at = round(min(3.0, max(0.5, dur * 0.08)), 1) if dur > 1 else 0
+                out.append({
+                    "文件": f.name,
+                    "路径": rel_p,
+                    "大小MB": round(st.st_size / 1e6, 1) if st.st_size < 10_000_000 else round(st.st_size / 1e6),
+                    "时长秒": dur,
+                    "分辨率": meta["分辨率"],
+                    "缩略图": f"/thumb?path={quote(rel_p)}&at={at}",
+                    "状态": "整理中" if f.name in busy else ("还在写入" if age < 600 else "排队"),
+                    "可开始秒": max(0, int(600 - age)),
+                })
     return out
+
+
+def compute_next_slots(c, pubs):
+    """按 配置.发布排期 预估每条未定发布时间的草稿/待发布记录的下一次定时槽位('YYYY-MM-DD HH:MM')。"""
+    s = db.CFG.get("发布排期") or {"时间点": ["10:00", "12:00"], "最少提前小时": 2, "最多天数": 14}
+    times = s.get("时间点") or ["10:00", "12:00"]
+    min_h = int(s.get("最少提前小时", 2))
+    max_d = int(s.get("最多天数", 14))
+    t = datetime.now(db.TZ)
+    earliest, latest = t + timedelta(hours=min_h), t + timedelta(days=max_d)
+    taken = {}
+    for p in pubs:
+        if p.get("状态") in ("已定时", "已发布") and p.get("发布时间"):
+            pt = db.parse_t(p["发布时间"])
+            if pt:
+                taken.setdefault(p["平台"], set()).add(pt.strftime("%Y-%m-%d %H:%M"))
+    est = {}
+    ordered = sorted(
+        [p for p in pubs if p.get("状态") in ("待发布", "草稿", "需人工")],
+        key=lambda x: (0 if x.get("状态") == "待发布" else 1, x.get("更新时间") or "", x.get("publish_id") or "")
+    )
+    for p in ordered:
+        pid, plat = p["publish_id"], p["平台"]
+        pt = db.parse_t(p.get("发布时间"))
+        if pt and earliest <= pt <= latest:
+            k = pt.strftime("%Y-%m-%d %H:%M")
+            est[pid] = k
+            taken.setdefault(plat, set()).add(k)
+            continue
+        got = ""
+        for day in range(max_d + 1):
+            for hm in times:
+                try:
+                    h, m = map(int, str(hm).split(":"))
+                except ValueError:
+                    continue
+                cand = (t + timedelta(days=day)).replace(hour=h, minute=m, second=0, microsecond=0)
+                k = cand.strftime("%Y-%m-%d %H:%M")
+                if earliest <= cand <= latest and k not in taken.get(plat, set()):
+                    got = k
+                    break
+            if got:
+                break
+        if got:
+            est[pid] = got
+            taken.setdefault(plat, set()).add(got)
+    return est
 
 
 def state():
@@ -298,14 +416,24 @@ def state():
     sources = rows(c, "select * from sources order by 日期 desc, source_id desc")
     for s in sources:
         s["文件"] = source_files(s["source_id"])
+        v0 = (s["文件"]["视频"] or [None])[0]
+        s["缩略图"] = f"/thumb?path={quote(v0)}&at=3" if v0 else None
         s["原因"] = last_line(s.get("备注"))
         s["之前"] = before_help(c, "source", s["source_id"]) if s["状态"] == "需人工" else None
         s["监测"] = ws.get(s["source_id"])
     clips = rows(c, "select * from clips order by source_id desc, clip_id")
     for k in clips:
         src, err = preview_file(k)
-        k["预览"] = {"文件": src, "起": secs(k["起始"]), "止": secs(k["结束"]), "错误": err}
+        s0 = secs(k["起始"])
+        k["预览"] = {"文件": src, "起": s0, "止": secs(k["结束"]), "错误": err}
         k["成片"] = rel(k.get("成片文件"))
+        k["成片版本"] = clip_videos(k.get("本地文件夹"), k["成片"])
+        if k["成片"]:
+            k["视频缩略图"] = f"/thumb?path={quote(k['成片'])}&at=2"
+        elif src:
+            k["视频缩略图"] = f"/thumb?path={quote(src)}&at={round((s0 or 0) + 2, 1)}"
+        else:
+            k["视频缩略图"] = None
         k["封面候选"] = cover_candidates(k.get("本地文件夹"))
         k["封面参考"] = cover_refs(k.get("本地文件夹"))
         k["封面要求"] = cover_notes(k.get("本地文件夹"))
@@ -319,6 +447,8 @@ def state():
     met = {}
     for m in rows(c, "select * from metrics"):
         met.setdefault(m["publish_id"], {})[m["时间档"]] = m
+    est_slots = compute_next_slots(c, pubs)
+    acct_map = db.CFG.get("发布账号") or {}
     for p in pubs:
         p["封面竖文件"], p["封面横文件"] = rel(p.get("封面竖")), rel(p.get("封面横"))
         try:
@@ -331,6 +461,8 @@ def state():
         p["原因"] = last_line(p.get("备注"))
         p["之前"] = before_help(c, "pub", p["publish_id"]) if p["状态"] == "需人工" else None
         p["监测"] = ws.get(p["publish_id"])
+        p["预计排期"] = est_slots.get(p["publish_id"]) or ""
+        p["目标账号"] = acct_map.get(p["平台"]) or ""
     events = rows(c, "select * from events order by id desc limit 30")
     groups = {}
     for dim in ("标题句式", "封面类型", "选题类型", "钩子类型"):
@@ -343,9 +475,10 @@ def state():
     return {"文件夹": folder_info(), "项目路径": str(ROOT), "待办": todo, "素材": sources, "切片": clips, "发布": pubs, "最近操作": events, "分组": groups,
             "收件": inbox_files(), "偏好": pref, "环境提醒": db.CFG.get("环境提醒") or "", "AI在做": sorted(busy),
             "配置": {k: db.CFG.get(k) for k in (
-                "发布平台", "成片时长", "驱动AI", "剪辑工具", "自动执行", "封面图形风格", "发布排期", "AI代审", "重剪上限",
+                "发布平台", "成片时长", "驱动AI", "剪辑工具", "动效包装", "发布账号", "发布浏览器",
+                "自动执行", "封面图形风格", "发布排期", "AI代审", "重剪上限",
                 "Claude模型", "Cursor模型", "Codex模型", "Pi模型")},
-            "可选设置": settings_options(), "自动处理": auto_status()}
+            "可选设置": settings_options(), "动效选项": motion_options(), "自动处理": auto_status()}
 
 
 # ---------------- 我的偏好 ----------------
@@ -452,52 +585,156 @@ def clear_cooldown(ids):
 _last_kick = [0.0]
 
 
-def kick(force=False, urgent=False):
-    """自动处理开着时,马上跑一次检查(不用等下一个监测间隔)。
+def kick(force=False, urgent=False, manual=False):
+    """自动处理开着时(或用户在工作台点'立即运行'时),马上跑一次检查(不用等下一个监测间隔)。
 
     force: 带 --force,忽略今日次数上限与「待办指纹相同」。
     urgent: 人工确认等场景;不受 30 秒节流;若此刻有任务在跑,等锁释放后再踢。
+    manual: 工作台手动点击立即运行(带 --manual,不受 自动执行=false 限制)。
     """
-    if not db.CFG.get("自动执行") or os.environ.get("SOP_NO_KICK"):
-        return
-    if not urgent and time.time() - _last_kick[0] < 30:
-        return
+    if not manual and (not db.CFG.get("自动执行") or os.environ.get("SOP_NO_KICK")):
+        return False, "未满足自动触发条件"
+    if not manual and not urgent and time.time() - _last_kick[0] < 30:
+        return False, "未满足自动触发条件"
     log = ROOT / "data" / "运行日志" / "autorun.log"
-    log.parent.mkdir(exist_ok=True)
+    log.parent.mkdir(parents=True, exist_ok=True)
     lock = ROOT / "data" / ".watch.lock"
     args = [sys.executable, str(ROOT / "3-工具" / "watch.py"), "--once"]
     if force:
         args.append("--force")
-
-    def launch():
-        _last_kick[0] = time.time()
-        subprocess.Popen(args, cwd=ROOT, stdout=open(log, "a"), stderr=subprocess.STDOUT, start_new_session=True)
+    if manual:
+        args.append("--manual")
 
     if lock.exists():
-        if not urgent:
-            return
-        # 当前 AI 还在干:后台等到锁消失再强制跑,避免人工确认后还要空等下一轮 5 分钟
-        waiter = (
-            "import pathlib,subprocess,sys,time\n"
-            f"root=pathlib.Path({str(ROOT)!r})\n"
-            "lock=root/'data'/'.watch.lock'\n"
-            "for _ in range(7200):\n"  # 最多等 2 小时
-            "  if not lock.exists(): break\n"
-            "  time.sleep(2)\n"
-            f"log=open(root/'data'/'运行日志'/'autorun.log','a')\n"
-            f"subprocess.Popen({args!r},cwd=str(root),stdout=log,stderr=subprocess.STDOUT,start_new_session=True)\n"
-        )
-        _last_kick[0] = time.time()
-        subprocess.Popen([sys.executable, "-c", waiter], cwd=ROOT, start_new_session=True)
-        return
-    launch()
+        alive = time.time() - lock.stat().st_mtime < 4 * 3600
+        if alive:
+            try:
+                m = re.search(r"pid=(\d+)", lock.read_text(errors="ignore"))
+                if m:
+                    os.kill(int(m.group(1)), 0)
+            except ProcessLookupError:
+                alive = False
+                lock.unlink(missing_ok=True)
+            except Exception:
+                pass
+        else:
+            lock.unlink(missing_ok=True)
+        if alive:
+            if not urgent:
+                return False, "当前已有 AI 任务正在运行中"
+            # 当前 AI 还在干:后台等到锁消失再强制跑,避免人工确认后还要空等下一轮 5 分钟
+            waiter = (
+                "import pathlib,subprocess,sys,time\n"
+                f"root=pathlib.Path({str(ROOT)!r})\n"
+                "lock=root/'data'/'.watch.lock'\n"
+                "for _ in range(7200):\n"  # 最多等 2 小时
+                "  if not lock.exists(): break\n"
+                "  time.sleep(2)\n"
+                f"log=open(root/'data'/'运行日志'/'autorun.log','a')\n"
+                f"subprocess.Popen({args!r},cwd=str(root),stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)\n"
+            )
+            _last_kick[0] = time.time()
+            subprocess.Popen([sys.executable, "-c", waiter], cwd=ROOT, stdin=subprocess.DEVNULL, start_new_session=True)
+            return True, "当前任务结束后将自动接续执行"
+
+    _last_kick[0] = time.time()
+    subprocess.Popen(args, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=open(log, "a"), stderr=subprocess.STDOUT, start_new_session=True)
+    return True, "已启动本机 AI 执行下一步"
+
+
+def run_now():
+    """工作台点击'立即运行 AI':对刚放进待加工且未被程序占用的视频解除 10 分钟静默等待,并立刻拉起 watch.py --once --manual。"""
+    inbox = db.folder("待加工目录", "待加工")
+    lsof = shutil.which("lsof") or ("/usr/sbin/lsof" if os.path.exists("/usr/sbin/lsof") else None)
+    if inbox.is_dir():
+        for f in inbox.iterdir():
+            if f.is_file() and not f.name.startswith(".") and f.suffix.lower() in VIDEO_EXT:
+                if time.time() - f.stat().st_mtime < 600:
+                    in_use = False
+                    if lsof:
+                        r = subprocess.run([lsof, "--", str(f)], capture_output=True, text=True)
+                        in_use = (r.returncode == 0 and bool(r.stdout.strip()))
+                    if not in_use:
+                        t = time.time() - 605
+                        os.utime(f, (t, t))
+    return kick(manual=True)
 
 
 # ---------------- 写:只通过 db.py ----------------
 CLIP_STATES = {"待剪", "放弃", "候选"}
 PUB_STATES = {"待发布", "已废弃", "草稿"}
-PUB_FIELDS = {"标题", "简介", "标签", "选用"}
+PUB_FIELDS = {"标题", "简介", "标签", "选用", "发布时间"}
 ID_RE = re.compile(r"^[^\s/\\]{3,80}$")
+
+
+def remove_inbox(a):
+    """把误拖入待加工的视频移到 待加工/已移出/(遵守绝不删除原始录像红线)。"""
+    name = Path(str(a.get("文件") or "")).name
+    inbox = db.folder("待加工目录", "待加工")
+    src = inbox / name
+    if not name or not src.is_file() or src.suffix.lower() not in VIDEO_EXT:
+        return False, "找不到该待加工视频"
+    out_dir = inbox / "已移出"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dst = out_dir / f"{time.strftime('%m%d-%H%M%S')}_{name}"
+    os.rename(src, dst)
+    return True, f"已移出队列(原文件保留在 待加工/已移出/{dst.name})"
+
+
+def paste_clipboard_video(a):
+    """支持用户在访达 Command+C 复制视频文件后,在工作台直接 Command+V 秒级导入本地 待加工/ 目录。"""
+    raw = str(a.get("路径") or "").strip()
+    paths = []
+    if raw:
+        for line in raw.splitlines():
+            p = line.strip().strip('"').strip("'")
+            if p.startswith("file://"):
+                p = unquote(urlparse(p).path)
+            if p:
+                paths.append(Path(os.path.expanduser(p)))
+    else:
+        # 从 macOS 剪贴板读取访达复制的文件 URL(支持单文件或多文件)
+        script = (
+            'try\n'
+            '  set p to POSIX path of (the clipboard as «class furl»)\n'
+            '  return p\n'
+            'on error\n'
+            '  try\n'
+            '    return (the clipboard as text)\n'
+            '  on error\n'
+            '    return ""\n'
+            '  end try\n'
+            'end try'
+        )
+        r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=5)
+        for line in (r.stdout or "").splitlines():
+            p = line.strip().strip('"').strip("'")
+            if p.startswith("file://"):
+                p = unquote(urlparse(p).path)
+            if p:
+                paths.append(Path(os.path.expanduser(p)))
+    valid = [p for p in paths if p.is_file() and p.suffix.lower() in VIDEO_EXT]
+    if not valid:
+        return False, "剪贴板里没有检测到 mp4 / mov / mkv / m4v 视频文件（请先在访达里复制视频文件再按 ⌘V）"
+    inbox = db.folder("待加工目录", "待加工")
+    inbox.mkdir(parents=True, exist_ok=True)
+    added = []
+    for src in valid:
+        safe = re.sub(r"[^\w.\-\u4e00-\u9fff ]", "_", src.name).strip()
+        dest = inbox / safe
+        if dest.exists():
+            dest = inbox / f"{dest.stem}_{time.strftime('%H%M%S')}{dest.suffix}"
+        part = inbox / f".uploading_{dest.name}"
+        try:
+            shutil.copy2(src, part)
+            os.rename(part, dest)
+            t = time.time() - 605
+            os.utime(dest, (t, t))
+            added.append(dest.name)
+        except Exception as e:
+            part.unlink(missing_ok=True)
+            return False, f"导入 {src.name} 失败:{e}"
+    return True, f"已从剪贴板导入：{', '.join(added)}"
 
 
 def run_db(*args):
@@ -514,10 +751,22 @@ def action(a):
         return open_platform(a)
     if kind == "设置":
         return change_setting(a)
+    if kind == "动效开关":
+        return toggle_motion(a)
+    if kind == "保存账号":
+        return save_account(a)
+    if kind == "终止任务":
+        return abort_task()
     if kind == "代审":
         return set_gate(a)
     if kind == "自动处理":
         return set_auto(bool(a.get("开启")))
+    if kind == "立即执行":
+        return run_now()
+    if kind == "移出待加工":
+        return remove_inbox(a)
+    if kind == "粘贴剪贴板视频":
+        return paste_clipboard_video(a)
     if kind == "批量切片状态":
         a = {**a, "动作": "挑片段", "items": [{"id": i} for i in (a.get("ids") or [])]}
         kind = "挑片段"
@@ -537,12 +786,16 @@ def action(a):
         return drop_cut(a)
     if kind == "恢复":
         return resume(a)
+    if kind == "删除记录":
+        return delete_record(a)
     if kind == "现在重试":
         ids = [i for i in (a.get("对象") or []) if ID_RE.match(i)]
         clear_cooldown(ids)
         return True, "已解除等待,下一次检查就会重试"
     if kind == "封面重做":
         return cover_redo(a)
+    if kind == "保存自定义封面":
+        return save_custom_cover(a)
     if kind == "上传参考":
         return upload_ref(a)
     if not ID_RE.match(oid):
@@ -584,7 +837,26 @@ def action(a):
             clear_cooldown([oid])
         return ok, out
     if kind == "改文案":
-        pairs = [f"{k}={v}" for k, v in (a.get("字段") or {}).items() if k in PUB_FIELDS]
+        fields = dict(a.get("字段") or {})
+        if "发布时间" in fields:
+            raw_t = str(fields["发布时间"] or "").strip()
+            if raw_t:
+                norm_t = raw_t.replace(" ", "T")
+                if re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", norm_t):
+                    norm_t += ":00+08:00"
+                pt = db.parse_t(norm_t)
+                if not pt:
+                    return False, "定时发布时间格式不对（应为 YYYY-MM-DD HH:MM）"
+                sched = db.CFG.get("发布排期") or {"最少提前小时": 2, "最多天数": 14}
+                now_dt = datetime.now(db.TZ)
+                if pt < now_dt + timedelta(hours=int(sched.get("最少提前小时", 2))):
+                    return False, f"定时发布时间至少要提前 {sched.get('最少提前小时', 2)} 小时"
+                if pt > now_dt + timedelta(days=int(sched.get("最多天数", 14))):
+                    return False, f"定时发布时间不能超过 {sched.get('最多天数', 14)} 天"
+                fields["发布时间"] = pt.strftime("%Y-%m-%dT%H:%M:00+08:00")
+            else:
+                fields["发布时间"] = ""
+        pairs = [f"{k}={v}" for k, v in fields.items() if k in PUB_FIELDS]
         if not pairs:
             return False, "没有可改的字段"
         return run_db("update", "pub", oid, *pairs, "--by", "人工")
@@ -937,6 +1209,17 @@ def resume(a):
     return ok, out
 
 
+def delete_record(a):
+    k, oid = a.get("对象"), a.get("id", "")
+    if k not in ("source", "clip", "pub") or not ID_RE.match(oid):
+        return False, "参数不对"
+    note = "工作台:" + ((a.get("备注") or "").strip() or "人工移除不合格或不需要的记录")
+    ok, out = run_db("delete", k, oid, "--by", "人工", "--note", note)
+    if ok:
+        clear_cooldown([oid])
+    return ok, out
+
+
 def pub_edit_note(pid):
     """确认发布时,标题和 AI 推荐的有没有不同(改动本身是最强的偏好信号)。"""
     c = db.conn()
@@ -994,6 +1277,62 @@ def add_cover_note(folder, text):
         fh.write(head + f"- {time.strftime('%m-%d %H:%M')} {text}\n")
 
 
+def save_custom_cover(a):
+    """接收封面工坊 Canvas 导出的高清封面(竖版 + 可选同步导出的横版),保存到 封面/ 并通过 db.py 登记。"""
+    cid = a.get("id", "")
+    if not ID_RE.match(cid):
+        return False, "切片 ID 不合法"
+    k, pubs = clip_row(cid)
+    if not k or not k.get("本地文件夹"):
+        return False, "找不到这条视频的文件夹"
+    v_b64 = (a.get("竖版数据") or "").strip()
+    h_b64 = (a.get("横版数据") or "").strip()
+    ratio = str(a.get("比例") or "3:4")
+    if not v_b64:
+        return False, "缺少封面图片数据"
+    try:
+        v_bytes = base64.b64decode(v_b64.split(",")[-1], validate=True)
+        h_bytes = base64.b64decode(h_b64.split(",")[-1], validate=True) if h_b64 else None
+    except ValueError:
+        return False, "封面图片编码无效"
+    if len(v_bytes) > 12_000_000 or (h_bytes and len(h_bytes) > 12_000_000):
+        return False, "封面图片体积不能超过 12 MB"
+
+    cdir = _cover_dir(k["本地文件夹"], "")
+    if not cdir:
+        return False, "封面目录不合法"
+    cdir.mkdir(parents=True, exist_ok=True)
+    ts = time.strftime("%H%M%S")
+    safe_r = ratio.replace(":", "x")
+    v_file = cdir / f"封面工坊_{safe_r}_{ts}.png"
+    v_file.write_bytes(v_bytes)
+    v_rel = str(v_file.relative_to(ROOT))
+    h_rel = ""
+    if h_bytes:
+        h_file = cdir / f"封面工坊_横4x3_{ts}.png"
+        h_file.write_bytes(h_bytes)
+        h_rel = str(h_file.relative_to(ROOT))
+
+    # 同步登记到所有草稿状态的发布记录
+    targets = [p["publish_id"] for p in pubs if p["状态"] == "草稿"]
+    if not targets:
+        return True, f"已保存高清封面到 {v_rel}"
+    outs, ok = [], True
+    style_note = str(a.get("备注") or f"封面工坊自制({ratio})")[:200]
+    for pid in targets:
+        pairs = [f"封面竖={v_rel}", f"备注=工作台封面工坊:{style_note}"]
+        if h_rel:
+            pairs.append(f"封面横={h_rel}")
+        else:
+            pairs.append("封面横=")
+        o, t = run_db("update", "pub", pid, *pairs, "--by", "人工")
+        ok &= o
+        outs.append(t)
+    decide("选封面", cid, v_rel, "", f"封面工坊,{ratio}", style_note)
+    clear_cooldown([cid, *targets])
+    return ok, ("已保存高清竖版+横版封面，可直接进入确认发布" if h_rel else f"已保存高清封面 ({ratio})")
+
+
 def cover_redo(a):
     """都不满意:按备注/参考图重做三张候选。旧候选挪到 封面/历史/第N轮/(不删)。"""
     cid = a.get("id", "")
@@ -1048,13 +1387,17 @@ def upload_ref(a):
     return True, msg
 
 
-# 左下角设置:驱动 AI / 剪辑工具;模型按当前驱动另表(DRIVER_MODELS)
+# 左下角设置:基础驱动与剪辑工具为互斥单选;模型按当前驱动另表(DRIVER_MODELS);动效包装(如 Remotion)为独立可叠加多选
 SETTINGS = {
     "驱动AI": {"Claude Code": {"驱动命令": "zsh 3-工具/脚本/run_claude.sh {prompt}"},
                "Codex": {"驱动命令": "zsh 3-工具/脚本/run_codex.sh {prompt}"},
                "Cursor CLI": {"驱动命令": "zsh 3-工具/脚本/run_cursor.sh {prompt}"},
                "Pi": {"驱动命令": "zsh 3-工具/脚本/run_pi.sh {prompt}"}},
-    "剪辑工具": {"ChatCut": {}, "ffmpeg": {}},
+    "剪辑工具": {"ffmpeg": {}, "ChatCut": {}},
+}
+
+MOTION_ENGINES = {
+    "Remotion": "叠加在基础剪辑之上的动效包装：流光标题栏、弹簧金句卡、逐字高亮字幕与留存进度条",
 }
 # 各驱动对应的配置字段与可选模型(界面显示在「驱动 AI」正下方)
 MODEL_KEY_BY_DRIVER = {
@@ -1074,14 +1417,18 @@ DRIVER_MODELS = {
 MODEL_SETTINGS = {MODEL_KEY_BY_DRIVER[d]: opts for d, opts in DRIVER_MODELS.items() if opts}
 
 
+def _remotion_ready():
+    return bool(shutil.which("node")) and (ROOT / "3-工具" / "渲染引擎" / "remotion-studio" / "node_modules" / "remotion").exists()
+
+
 def settings_options():
-    import shutil
     os.environ["PATH"] = os.pathsep.join([str(Path.home() / ".local/bin"), "/opt/homebrew/bin", os.environ.get("PATH", "")])
     have = {"Claude Code": bool(shutil.which("claude")), "Codex": bool(shutil.which("codex")),
             "Cursor CLI": bool(shutil.which("cursor-agent") or shutil.which("agent")), "Pi": bool(shutil.which("pi")),
             "ChatCut": Path("/Applications/ChatCut.app").exists(), "ffmpeg": bool(shutil.which("ffmpeg"))}
-    note = {"Claude Code": "推荐", "Codex": "", "Cursor CLI": "用 Cursor 账号额度", "Pi": "开源,自带模型账号;看不到逐步过程",
-            "ChatCut": "有标题栏、金句卡等动效包装", "ffmpeg": "免费,只做基础剪辑和字幕"}
+    note = {"Claude Code": "推荐，原生流式执行进度", "Codex": "支持流式思考与命令输出", "Cursor CLI": "用 Cursor 账号额度",
+            "Pi": "开源，自带模型账号；已启用 JSON 实时流式进度",
+            "ChatCut": "商业桌面剪辑器，自带标题栏与金句卡包装", "ffmpeg": "免费轻量，负责切片、裁剪、硬字幕与混音（可叠加 Remotion 动效）"}
     out = {k: [{"值": v, "已安装": have.get(v, True), "说明": note.get(v, "")} for v in opts]
            for k, opts in SETTINGS.items()}
     # 驱动 → 模型列表;前端按当前驱动 AI 渲染在其下方
@@ -1091,6 +1438,15 @@ def settings_options():
     }
     out["驱动模型键"] = dict(MODEL_KEY_BY_DRIVER)
     return out
+
+
+def motion_options():
+    os.environ["PATH"] = os.pathsep.join([str(Path.home() / ".local/bin"), "/opt/homebrew/bin", os.environ.get("PATH", "")])
+    active = list(db.CFG.get("动效包装") or [])
+    if db.CFG.get("剪辑工具") == "Remotion" and "Remotion" not in active:
+        active.append("Remotion")
+    have = {"Remotion": _remotion_ready()}
+    return [{"值": k, "已安装": have.get(k, False), "开启": k in active, "说明": desc} for k, desc in MOTION_ENGINES.items()]
 
 
 def change_setting(a):
@@ -1119,21 +1475,95 @@ def change_setting(a):
     return True, f"{key}:{old} → {val} {extra}"
 
 
+def toggle_motion(a):
+    val = str(a.get("值") or "")
+    on = bool(a.get("开启"))
+    if val not in MOTION_ENGINES:
+        return False, "不支持的动效包装引擎"
+    cfg_path = ROOT / "配置.json"
+    if not cfg_path.exists():
+        return False, "还没有 配置.json"
+    cfg = json.loads(cfg_path.read_text())
+    cur = [x for x in (cfg.get("动效包装") or []) if x in MOTION_ENGINES]
+    if on and val not in cur:
+        cur.append(val)
+    elif not on and val in cur:
+        cur.remove(val)
+    cfg["动效包装"] = cur
+    if cfg.get("剪辑工具") == val:
+        cfg["剪辑工具"] = "ffmpeg"
+    cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=1) + "\n")
+    db.CFG.clear()
+    db.CFG.update(cfg)
+    return True, f"{val} 动效包装已{'开启（将叠加在基础剪辑之上）' if on else '关闭'}"
+
+
+def save_account(a):
+    plat = str(a.get("平台") or "").strip()
+    name = str(a.get("账号") or "").strip()[:60]
+    if not plat or plat not in (set(db.ADMIN_URL) | set(db.CFG.get("发布平台") or [])):
+        return False, "不支持的平台"
+    cfg_path = ROOT / "配置.json"
+    if not cfg_path.exists():
+        return False, "还没有 配置.json"
+    cfg = json.loads(cfg_path.read_text())
+    accts = dict(cfg.get("发布账号") or {})
+    if name:
+        accts[plat] = name
+    else:
+        accts.pop(plat, None)
+    cfg["发布账号"] = accts
+    cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=1) + "\n")
+    db.CFG.clear()
+    db.CFG.update(cfg)
+    return True, (f"已标注 {plat} 发布账号：{name}" if name else f"已清除 {plat} 账号标注")
+
+
+def abort_task():
+    """强制终止当前正在运行或疑似卡住的后台 AI 任务并释放锁文件。"""
+    lock = ROOT / "data" / ".watch.lock"
+    if not lock.exists():
+        return True, "当前没有运行中的任务"
+    raw = lock.read_text(errors="ignore")
+    m = re.search(r"pid=(\d+)", raw)
+    pid = int(m.group(1)) if m else None
+    killed = False
+    if pid:
+        for sig in (signal.SIGTERM,):
+            try:
+                os.killpg(pid, sig)
+                killed = True
+            except Exception:
+                try:
+                    os.kill(pid, sig)
+                    killed = True
+                except ProcessLookupError:
+                    killed = True
+                except Exception:
+                    pass
+    lock.unlink(missing_ok=True)
+    try:
+        al = ROOT / "data" / "运行日志" / "autorun.log"
+        al.parent.mkdir(parents=True, exist_ok=True)
+        with open(al, "a") as fh:
+            fh.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] ⚠️ 人工终止 结束(返回码 143):工作台手动中止当前任务\n")
+    except Exception:
+        pass
+    return True, "已终止当前任务并释放队列" if killed or not pid else "已清理任务锁"
+
+
 AUTORUN = ROOT / "3-工具" / "脚本" / "autorun.sh"
 
 
 def auto_status():
-    """自动处理开关的实际状态:配置里的 自动执行 + 定时检查任务是否在跑;以及 AI 此刻在不在干活。"""
-    r = subprocess.run(["zsh", str(AUTORUN), "status"], capture_output=True, text=True, timeout=20)
-    m = re.search(r"监测:\s*(\S+)\s*/\s*(\S+)", r.stdout)
-    running_task = m and m[2] == "在跑"
+    """自动处理开关的实际状态:由工作台内置巡检线程或系统定时任务驱动。"""
+    on = bool(db.CFG.get("自动执行"))
     lock = ROOT / "data" / ".watch.lock"
     busy = lock.read_text().split(" ")[0] if lock.exists() else ""
     logs = sorted((ROOT / "data" / "运行日志").glob("*.log"), key=lambda p: p.stat().st_mtime) if (ROOT / "data" / "运行日志").is_dir() else []
     last = [p for p in logs if p.name != "autorun.log"]
-    return {"开启": bool(db.CFG.get("自动执行")) and bool(running_task), "配置": bool(db.CFG.get("自动执行")),
-            "定时任务": bool(running_task), "间隔秒": db.CFG.get("监测间隔秒", 300), "正在做": busy,
-            "最近一次": last[-1].name if last else ""}
+    return {"开启": on, "配置": on, "定时任务": on, "间隔秒": db.CFG.get("监测间隔秒", 300),
+            "正在做": busy, "最近一次": last[-1].name if last else ""}
 
 
 STAGE_NAME = {"8-偏好复盘": "总结你的偏好", "0-整理": "整理录像", "1-复盘选片": "转写、复盘、挑片段", "2-剪辑": "剪辑成片", "4-文案": "写标题文案",
@@ -1149,47 +1579,134 @@ def _tail_lines(path, n=400_000):
         return f.read().decode("utf-8", "ignore").splitlines()
 
 
+def _fmt_tool_action(name, args):
+    name = str(name or "").replace("mcp__chatcut_desktop__", "ChatCut·").replace("chatcut_desktop-", "ChatCut·")
+    args = args if isinstance(args, dict) else {}
+    low = name.lower()
+    if low in ("read", "view_file"):
+        p = str(args.get("path") or args.get("file_path") or "")
+        return f"读取 {Path(p).name or p}" if p else "读取文件"
+    if low in ("bash", "shell", "run_command"):
+        cmd = re.sub(r"\s+", " ", str(args.get("command") or args.get("cmd") or "")).strip()
+        return f"执行 {cmd[:96]}" if cmd else "执行命令"
+    if low in ("edit", "write", "write_file", "edit_file"):
+        p = str(args.get("path") or args.get("file_path") or "")
+        return f"更新 {Path(p).name or p}" if p else "写入文件"
+    desc = args.get("description") or args.get("command") or args.get("path") or args.get("file_path") or args.get("pattern") or ""
+    return f"{name} {desc}".strip()
+
+
 def _steps(logf, k=6):
-    """从 AI 的运行日志里挑最近几步,翻成人话。兼容 Claude Code / Codex 的 JSON 流。"""
+    """从 AI 的运行日志里挑最近几步,翻成人话。兼容 Pi(--mode json) / Claude Code / Codex / Cursor CLI 及纯文本进度。"""
     out = []
-    for ln in _tail_lines(logf):
+    live_kind = None
+    live_think = ""
+    live_text = ""
+    live_tool_name = ""
+    live_tool_args = ""
+    raw_lines = _tail_lines(logf)
+    for ln in raw_lines:
         try:
             d = json.loads(ln)
         except ValueError:
             continue
         if not isinstance(d, dict):
             continue
-        if d.get("type") == "assistant":                      # Claude Code
+        dt = d.get("type")
+        if dt == "assistant":                                  # Claude Code
             for c in d.get("message", {}).get("content", []):
-                if c.get("type") == "text" and c.get("text", "").strip():
+                ct = c.get("type")
+                if ct == "thinking" and (c.get("thinking") or "").strip():
+                    out.append(("想", c["thinking"].strip()))
+                elif ct == "text" and (c.get("text") or "").strip():
                     out.append(("说", c["text"].strip()))
-                elif c.get("type") == "tool_use":
-                    inp = c.get("input") or {}
-                    name = c.get("name", "").replace("mcp__chatcut_desktop__", "ChatCut·")
-                    desc = inp.get("description") or inp.get("command") or inp.get("file_path") or ""
-                    out.append(("做", f"{name} {desc}".strip()))
-        if d.get("type") == "tool_call" and d.get("subtype") == "started":   # Cursor CLI
+                elif ct == "tool_use":
+                    out.append(("做", _fmt_tool_action(c.get("name"), c.get("input"))))
+        elif dt == "tool_call" and d.get("subtype") == "started":   # Cursor CLI
             tc = d.get("tool_call") or {}
             kind = next(iter(tc), "")
             args = (tc.get(kind) or {}).get("args") or {}
             if kind == "mcpToolCall":
-                name = str(args.get("name", "")).replace("chatcut_desktop-", "ChatCut·")
-                out.append(("做", name))
+                out.append(("做", _fmt_tool_action(args.get("name"), args)))
             elif kind != "getMcpToolsToolCall":
-                desc = args.get("command") or args.get("path") or args.get("pattern") or ""
-                out.append(("做", f"{kind.replace('ToolCall', '')} {desc}".strip()))
+                out.append(("做", _fmt_tool_action(kind.replace("ToolCall", ""), args)))
+        elif dt == "message_update":                           # Pi --mode json 流式增量
+            ev = d.get("assistantMessageEvent") or {}
+            et = ev.get("type") or ""
+            if et in ("thinking_start", "thinking_delta"):
+                if et == "thinking_start":
+                    live_think = ""
+                live_kind = "想"
+                live_think += str(ev.get("delta") or "")
+            elif et in ("toolcall_start", "toolcall_delta"):
+                live_kind = "做"
+                if et == "toolcall_start":
+                    live_tool_args = ""
+                    part_c = (ev.get("partial") or {}).get("content") or []
+                    for c in reversed(part_c):
+                        if isinstance(c, dict) and c.get("type") == "toolCall":
+                            live_tool_name = c.get("name") or ""
+                            break
+                live_tool_args += str(ev.get("delta") or "")
+            elif et in ("text_start", "text_delta"):
+                if et == "text_start":
+                    live_text = ""
+                live_kind = "说"
+                live_text += str(ev.get("delta") or "")
+        elif dt in ("message_end", "turn_end"):                # Pi --mode json 回合落盘
+            live_kind = None
+            live_think = live_text = live_tool_name = live_tool_args = ""
+            if dt == "message_end":
+                msg = d.get("message") if isinstance(d.get("message"), dict) else {}
+                if msg.get("role") == "assistant":
+                    for c in (msg.get("content") or []):
+                        if not isinstance(c, dict):
+                            continue
+                        ct = c.get("type")
+                        if ct == "thinking" and (c.get("thinking") or "").strip():
+                            out.append(("想", c["thinking"].strip()))
+                        elif ct == "toolCall":
+                            out.append(("做", _fmt_tool_action(c.get("name"), c.get("arguments"))))
+                        elif ct == "text" and (c.get("text") or "").strip():
+                            out.append(("说", c["text"].strip()))
         item = d.get("item") if isinstance(d.get("item"), dict) else None   # Codex
         if item:
-            if item.get("type") == "agent_message":
-                out.append(("说", item.get("text", "")))
-            elif item.get("type") == "command_execution":
-                out.append(("做", item.get("command", "")))
-    return [{"类型": t, "内容": re.sub(r"\s+", " ", x)[:160]} for t, x in out[-k:]]
+            it = item.get("type")
+            if it == "reasoning" and (item.get("text") or "").strip():
+                out.append(("想", item["text"].strip()))
+            elif it == "agent_message" and (item.get("text") or "").strip():
+                out.append(("说", item["text"].strip()))
+            elif it == "command_execution":
+                out.append(("做", _fmt_tool_action("bash", {"command": item.get("command", "")})))
+    # 如果 AI 正处于半句话/思考中/拼装工具参数的实时流中,追加一条进行中动态
+    if live_kind == "想":
+        snippet = re.sub(r"\s+", " ", live_think).strip()
+        out.append(("想", ("思考中：" + snippet[-110:]) if snippet else "正在深度思考与分析…"))
+    elif live_kind == "做":
+        hint = ""
+        m = re.search(r'"(?:command|path|file_path)"\s*:\s*"([^"]{1,90})', live_tool_args)
+        if m:
+            hint = m.group(1)
+        out.append(("做", f"准备调用 {live_tool_name or '工具'} {hint}".strip() + "…"))
+    elif live_kind == "说" and live_text.strip():
+        out.append(("说", re.sub(r"\s+", " ", live_text).strip()[-120:]))
+    # 若日志是纯文本(如本机转写 / ffmpeg 脚本),抽取最后几行可读输出
+    if not out:
+        for ln in raw_lines[-20:]:
+            clean = re.sub(r"\x1b\[[0-9;]*[a-zA-Z]", "", ln.split("\r")[-1]).strip()
+            if clean and not clean.startswith("{") and len(clean) > 2:
+                out.append(("做", clean))
+    # 去掉相邻完全重复的行
+    dedup = []
+    for t, x in out:
+        cx = re.sub(r"\s+", " ", x).strip()[:160]
+        if cx and (not dedup or dedup[-1] != (t, cx)):
+            dedup.append((t, cx))
+    return [{"类型": t, "内容": x} for t, x in dedup[-k:]]
 
 
 def live():
-    """左下角实时状态:AI 在不在干活、在做哪一步、最近几步、上次结果、下次检查时间。"""
-    from datetime import datetime, timedelta
+    """左下角实时状态:AI 在不在干活、在做哪一步、最近几步、活跃心跳、上次结果、下次检查时间。"""
     lock = ROOT / "data" / ".watch.lock"
     logdir = ROOT / "data" / "运行日志"
     res = {"在干活": False, "开启": bool(db.CFG.get("自动执行")), "间隔秒": int(db.CFG.get("监测间隔秒", 300))}
@@ -1214,8 +1731,24 @@ def live():
                        对象=info.get("对象", []), 开始=info.get("开始"))
             lf = logdir / info["日志"] if info.get("日志") else None
             if lf and lf.exists():
-                res["最近几步"] = _steps(lf)
+                steps = _steps(lf, k=6)
+                res["最近几步"] = steps
                 res["日志"] = str(lf.relative_to(ROOT))
+                res["距上次活动秒"] = max(0, int(time.time() - lf.stat().st_mtime))
+                # 同时读取纯文本/进度条最后一行(如本机转写下载进度),若无则回退至最新结构化步骤
+                raw_tail = _tail_lines(lf, 12000)
+                prog = ""
+                for ln in reversed(raw_tail):
+                    clean = re.sub(r"\x1b\[[0-9;]*[a-zA-Z]", "", ln.split("\r")[-1]).strip()
+                    if clean and not clean.startswith("{") and len(clean) > 2:
+                        prog = clean[:140]
+                        break
+                if prog:
+                    res["实时进度"] = prog
+                elif steps:
+                    res["实时进度"] = steps[-1]["内容"]
+            else:
+                res["距上次活动秒"] = max(0, int(time.time() - lock.stat().st_mtime))
     al = logdir / "autorun.log"
     if al.exists():
         rows = [l for l in _tail_lines(al, 20000) if l.startswith("[")]
@@ -1263,10 +1796,7 @@ def set_auto(on):
         return False, "还没有 配置.json,先让 AI 按启动问卷生成"
     cfg = json.loads(cfg_path.read_text())
     if on and not cfg.get("驱动命令"):
-        return False, "还没设置驱动 AI,先在左下角选一个"
-    r = subprocess.run(["zsh", str(AUTORUN), "install" if on else "uninstall"], capture_output=True, text=True, timeout=60)
-    if r.returncode != 0:
-        return False, (r.stdout + r.stderr).strip()[-400:]
+        return False, "还没设置驱动 AI,先在设置里选一个"
     cfg["自动执行"] = bool(on)
     cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=1) + "\n")
     db.CFG.clear()
@@ -1411,6 +1941,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, state())
             if u.path == "/file":
                 return self._file(unquote(q.get("path", [""])[0]))
+            if u.path == "/thumb":
+                return self._thumb(unquote(q.get("path", [""])[0]), (q.get("at") or ["1"])[0])
         except SystemExit:
             return self._send(500, {"错误": "数据库不可用,先运行 python3 3-工具/db.py init"})
         except Exception as e:
@@ -1424,7 +1956,10 @@ class H(BaseHTTPRequestHandler):
             return
         if not self._ok_origin():
             return self._send(403, {"错误": "来源不允许"})
-        if self.path != "/api/action" or "json" not in (self.headers.get("Content-Type") or ""):
+        u = urlparse(self.path)
+        if u.path == "/api/upload":
+            return self._upload(parse_qs(u.query))
+        if u.path != "/api/action" or "json" not in (self.headers.get("Content-Type") or ""):
             return self._send(400, {"错误": "请求不合法"})
         n = int(self.headers.get("Content-Length") or 0)
         try:
@@ -1435,6 +1970,79 @@ class H(BaseHTTPRequestHandler):
         except Exception as e:
             ok, out = False, str(e)
         self._send(200 if ok else 400, {"成功": ok, "输出": out})
+
+    def _upload(self, q):
+        """流式接收浏览器拖入/选中的视频文件,直接写入本地 待加工/ 目录,不占内存。"""
+        raw_name = unquote((q.get("name") or [""])[0]).strip()
+        safe = re.sub(r"[^\w.\-\u4e00-\u9fff ]", "_", Path(raw_name).name).strip()
+        if not safe or Path(safe).suffix.lower() not in VIDEO_EXT:
+            return self._send(400, {"成功": False, "输出": "只支持 mp4 / mov / mkv / m4v 视频文件"})
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0:
+            return self._send(400, {"成功": False, "输出": "视频文件为空"})
+        inbox = db.folder("待加工目录", "待加工")
+        inbox.mkdir(parents=True, exist_ok=True)
+        dest = inbox / safe
+        if dest.exists():
+            stem, suf = dest.stem, dest.suffix
+            dest = inbox / f"{stem}_{time.strftime('%H%M%S')}{suf}"
+        part = inbox / f".uploading_{dest.name}"
+        left = n
+        try:
+            with open(part, "wb") as fh:
+                while left > 0:
+                    chunk = self.rfile.read(min(1 << 20, left))
+                    if not chunk:
+                        break
+                    fh.write(chunk)
+                    left -= len(chunk)
+            if left > 0:
+                part.unlink(missing_ok=True)
+                return self._send(400, {"成功": False, "输出": "上传中断,未保存残缺文件"})
+            os.rename(part, dest)
+            t = time.time() - 605
+            os.utime(dest, (t, t))
+            return self._send(200, {"成功": True, "输出": f"已存入待加工/{dest.name}", "文件": dest.name})
+        except Exception as e:
+            part.unlink(missing_ok=True)
+            return self._send(500, {"成功": False, "输出": f"写入失败:{e}"})
+
+    def _thumb(self, p, at_str):
+        """用 ffmpeg 截取视频指定秒数的缩略帧并落盘缓存到 data/.thumbs/。"""
+        r = rel(p)
+        if not r:
+            return self._send(404, {"错误": "视频不存在"})
+        f = (ROOT / r).resolve()
+        if f.suffix.lower() not in VIDEO_EXT or not f.is_file():
+            return self._send(400, {"错误": "不是受支持的视频文件"})
+        try:
+            at = max(0.0, float(at_str or 0))
+        except ValueError:
+            at = 1.0
+        st = f.stat()
+        tdir = ROOT / "data" / ".thumbs"
+        tdir.mkdir(parents=True, exist_ok=True)
+        key = hashlib.sha1(f"{r}:{st.st_size}:{int(st.st_mtime)}:{at:.1f}".encode()).hexdigest()[:20]
+        jpg = tdir / f"{key}.jpg"
+        if not jpg.exists():
+            tmp = tdir / f".{key}.{os.getpid()}.jpg"
+            for seek in (at, 0.0):
+                cmd = ["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{seek:.2f}", "-i", str(f),
+                       "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "3", "-y", str(tmp)]
+                subprocess.run(cmd, capture_output=True, timeout=15)
+                if tmp.exists() and tmp.stat().st_size > 0:
+                    os.replace(tmp, jpg)
+                    break
+            tmp.unlink(missing_ok=True)
+        if not jpg.exists():
+            return self._send(404, {"错误": "无法生成缩略图"})
+        data = jpg.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "public, max-age=86400")
+        self.end_headers()
+        self.wfile.write(data)
 
     def _file(self, p):
         r = rel(p)
@@ -1484,6 +2092,19 @@ class H(BaseHTTPRequestHandler):
                 left -= len(chunk)
 
 
+def _patrol_loop():
+    """内置后台巡检线程(避免项目放在 ~/Desktop 时 macOS launchd 被 TCC 拦截)。"""
+    while True:
+        time.sleep(15)
+        try:
+            if db.CFG.get("自动执行"):
+                gap = max(30, int(db.CFG.get("监测间隔秒", 300)))
+                if time.time() - _last_kick[0] >= gap:
+                    kick()
+        except Exception:
+            pass
+
+
 def main():
     global WB_PASSWORD, WB_ALLOWED_HOSTS, WB_LAN
     cfg = load_cfg()
@@ -1494,7 +2115,6 @@ def main():
     a = ap.parse_args()
     if not db.DB.exists():
         sys.exit("还没有数据库,先运行:python3 3-工具/db.py init")
-
     want_lan = bool(cfg.get("工作台局域网")) or (a.bind in ("0.0.0.0", "::"))
     bind = a.bind or ("0.0.0.0" if want_lan else "127.0.0.1")
     WB_LAN = bind not in ("127.0.0.1", "::1")
@@ -1508,6 +2128,7 @@ def main():
 
     ips = lan_ips()
     WB_ALLOWED_HOSTS = {"127.0.0.1", "localhost"} | ips
+    threading.Thread(target=_patrol_loop, daemon=True).start()
     srv = ThreadingHTTPServer((bind, a.port), H)
     local_url = f"http://127.0.0.1:{a.port}/"
     lan_urls = [f"http://{ip}:{a.port}/" for ip in sorted(ips)]

@@ -1,21 +1,23 @@
-# 本地配置与密钥痕迹
+# 本地配置与密钥痕迹（切勿提交）
 配置.json
 .env
 .env.*
 *.pem
 *.key
 
-# 业务数据与运行产物（切勿提交）
-data/sop.db
-data/sop.db-*
-data/autoip.db
-data/待办.md
-data/.watch_state.json
-data/notion_backup/
-data/备份/
-data/运行日志/
-data/**/*.db
-data/**/*.log
+# 全部用户媒体资源、业务数据库与运行日志（切勿提交）
+资源/
+data/
+待加工/
+工作区/
+成片/
+备忘/
+学习/
+
+# 个人偏好学习与模仿参考素材（切勿提交）
+标准/学习/
+标准/模仿参考/
+标准/偏好标准/学习/
 
 # 系统与编辑器
 .DS_Store
@@ -23,29 +25,21 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+__pycache__/
+*.pyc
 .claude/settings.local.json
 
-# 用户文件夹:只上传说明,不上传内容
-待加工/*
-!待加工/README.md
-成片/*
-!成片/README.md
-参考/封面/*
-!参考/封面/README.md
-参考/视频风格/*
-!参考/视频风格/README.md
-学习/*
-!学习/README.md
-工作区/*
-!工作区/README.md
-
-# 临时媒体
+# 临时媒体与缓存
 *.mp4
 *.mov
-*.wav
-*.srt
-tmp/
-.tmp/
 *.mkv
 *.m4v
 *.m4a
+*.wav
+*.srt
+*.db
+*.db-wal
+*.db-shm
+*.log
+tmp/
+.tmp/

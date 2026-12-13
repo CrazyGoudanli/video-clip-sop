@@ -772,7 +772,14 @@ footer a:hover{color:var(--gold)}
   <div class="wrap">
     <div style="text-align:center"><div class="eyebrow rv">版本记录</div><h2 class="rv">它一直在长</h2></div>
     <div class="vlog">
-      <div class="ve new rv"><div class="vd">2026-11-29<span>最新</span></div><div class="vb"><b>能喊停、会提醒、更懂你要什么</b>
+      <div class="ve new rv"><div class="vd">2026-12-13<span>最新</span></div><div class="vb"><b>极致瘦身 5 文件架构 · 5 大平台全切 ChatCut 0 积分自动发布</b>
+        <ul>
+          <li><b>项目极致瘦身（体积降超 99%）</b>：拆掉历史多层子目录与废弃浏览器脚本，全项目核心引擎压进 <code>框架/sop.py</code>、<code>server.py</code>、<code>index.html</code> 3 个文件，根目录清爽只留关键入口，代码总量不到 0.6 MB。</li>
+          <li><b>5 大平台全切 ChatCut 桌面连接器</b>：抖音、B站、视频号、小红书、快手全部升级为 ChatCut 0 积分单条串行定时发布 + 自动回填作品链接与 24h/72h/7d 播放数据，内置防重、僵尸队列自清理与本地定时兜底。</li>
+          <li><b>工作台改版升级</b>：新增「发布待处理」专属卡片集中展示半成功/需人工条目；顶部目录条平铺一键直达；侧边栏精简为「开始创作 / 流程总览 / 素材与数据」三栏；规则抽屉实时直读最新标准。</li>
+          <li><b>运行日志自动滚动</b>：后台自动保留最近 20 条运行日志，长期常驻不胀盘。</li>
+        </ul></div></div>
+      <div class="ve rv"><div class="vd">2026-11-29</div><div class="vb"><b>能喊停、会提醒、更懂你要什么</b>
         <ul>
           <li><b>AI 的每一步都能喊停</b>：排队整理、转写复盘、剪辑、写文案做封面，点「不做了」就关掉；原因分「AI 出问题」和「我不想要了」，只有后者算你的口味。关掉的随时能改回原来那一步。</li>
           <li><b>卡住自动提醒</b>：做太久、排太久、剪到一半断了，会标成「可能卡住了」放进等你处理，可以一键重试。</li>
@@ -799,7 +806,7 @@ footer a:hover{color:var(--gold)}
       <details class="rv"><summary>要花钱吗？</summary><p>项目本身开源免费（MIT 协议）。转写在你电脑上跑，不花钱；剪片之前主要用的是你 AI 账号的额度。剪辑时用的 ChatCut 如果要扣积分，会先停下来问你。</p></details>
       <details class="rv"><summary>需要什么电脑和软件？</summary><p>目前只支持 Mac（Apple 芯片），需要安装 ChatCut 来剪辑，再加上一个支持的 AI Agent：Claude Code（推荐）、Codex、Cursor CLI 或 Pi。缺什么，它会帮你检查、能装的直接装。</p></details>
       <details class="rv"><summary>适合什么样的视频？</summary><p>课程、直播、访谈、论坛这类长录像最合适，会被剪成竖屏短视频。默认每条 1–3 分钟，以把一个话题说完为准；剪多长、什么风格、发哪些平台，都可以在第一次启动时告诉它，之后也能随时改。</p></details>
-      <details class="rv"><summary>支持哪些平台？</summary><p>抖音最成熟；视频号、小红书、B站、快手还在实验中，可能偶尔要你在发布页手动补一两步。想发哪几个自己选。发布通过浏览器完成，登录由你自己来。</p></details>
+      <details class="rv"><summary>支持哪些平台？</summary><p>抖音、B站、视频号、小红书、快手 5 大国内平台均已支持通过 ChatCut 桌面连接器 0 积分单条串行定时发布与数据回填，登录扫码由你自己完成，想发哪几个在配置里随时勾选。</p></details>
       <details class="rv"><summary>会不会自己乱发、乱改？</summary><p>不会。默认在挑片段、看成片、选封面、确认发布这 4 步等你拍板；发布只会设成定时；标准的修改只提建议，你同意后才生效。想更省心，可以逐个打开「AI 代审」开关。AI 做到一半觉得不对，也能随时点「不做了」关掉。</p></details>
       <details class="rv"><summary>能在手机或另一台电脑上看工作台吗？</summary><p>可以。在配置里打开「工作台局域网」，同一个 Wi‑Fi 下的设备就能打开工作台；打开前必须先设一个密码，没设密码不让开。默认只有本机能看。</p></details>
       <details class="rv"><summary>我不会写代码，能用吗？</summary><p>能。复制上面那一句话交给你的 AI，它会一步步问你几个问题、帮你装好。日常用本地的网页工作台点按钮就行，不用碰命令行。</p></details>
@@ -841,9 +848,9 @@ const REPO="https://github.com/CrazyGoudanli/video-clip-sop";
 const SHORT=`请把 ${REPO} 克隆到我的电脑（没有 git 就先帮我装），完整阅读 AGENTS.md，按「第一次启动」帮我部署；需要我本人操作的地方用大白话告诉我，并等我做完再继续。`;
 const FULL=`请把 ${REPO} 克隆到我的电脑（没有 git 就先帮我装），
 进入项目后完整阅读 AGENTS.md，按其中「第一次启动」部署：
-按「启动问卷.md」一次问我一两题生成 配置.json，
-运行 python3 3-工具/check_env.py --fix，缺的工具你能装就直接装，需要我操作的用大白话告诉我并等我，
-最后运行 python3 3-工具/verify_flow.py，用大白话告诉我结果和下一步。
+参考 配置.example.json 一次问我一两题生成 配置.json，
+运行 python3 框架/sop.py check --fix，缺的工具你能装就直接装，需要我操作的用大白话告诉我并等我，
+最后运行 python3 框架/sop.py verify，用大白话告诉我结果和下一步。
 不要编造路径或账号，不代填密码，人工关卡（挑选 / 看片 / 授权发布 / 改标准）不要代做。`;
 document.getElementById("short1").textContent=SHORT;
 document.getElementById("short2").textContent=SHORT;

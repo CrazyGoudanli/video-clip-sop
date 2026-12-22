@@ -22,7 +22,8 @@ video-clip-sop/
 │   ├── server.py       ← 4. 本地工作台服务端（默认 http://127.0.0.1:8765/）
 │   └── index.html      ← 5. 本地工作台前端
 ├── 标准/               ← 做成什么样（用户资产，未经用户同意 AI 绝不修改）
-│   ├── 创作标准.md      ← 选题 / 剪辑 / 文案 / 封面标准（不含工具名）
+│   ├── 创作标准.md      ← 选题 / 成片 / 文案 / 封面通用要求（不含工具名）
+│   ├── 风格/           ← 选片、成片、封面、文案各一类，每套风格独立保存为 Markdown 文件
 │   ├── 平台与复盘标准.md ← 平台规则 / 数据复盘 / 标准修改规则（不含工具名）
 │   ├── 学习/           ← 我的偏好.md · 封面风格.md · 提案/（历史偏好复盘）
 │   └── 模仿参考/       ← 用户放入的参考封面与参考视频
@@ -56,6 +57,8 @@ video-clip-sop/
 | 改状态 / 字段 | `python3 框架/sop.py set clip\|pub\|source <ID> <状态> --by AI\|人工\|AI代审 [--note "..."]`<br>`python3 框架/sop.py update clip\|pub\|source <ID> 字段=值 --by AI` |
 | 0-整理录像 | `python3 框架/sop.py intake`（预览）｜`intake --run --source-id <ID> 文件...` |
 | 本机转写 / 压稿 | `python3 框架/sop.py transcribe <输入目录> <输出目录>`<br>`python3 框架/sop.py compact <transcript.json...>`｜`segs <json> <HH:MM:SS-HH:MM:SS>` |
+| 查看本片的成片标准 | `python3 框架/sop.py edit-standard <切片ID>`（开剪前预览，开剪后读取该版标准） |
+| 本地三维镜头 | `python3 框架/sop.py blender --version` 检测，`python3 框架/sop.py blender <场景.blend> <新镜头.mp4>` 在工作区内渲染 |
 | 导出 ChatCut 动效模板 | `python3 框架/sop.py export-templates <工作目录>`（释放 `packaging.jsx` / `quote.jsx` / `sub_caption.jsx` 等） |
 | 封面工具 | `python3 框架/sop.py covers prompt <vertical\|horizontal> ...`<br>`python3 框架/sop.py covers gen <工作目录> <提示词> [参考图...]`<br>`uv run --with pillow python3 框架/sop.py covers fallback <copy.json>` |
 | 排期与 ChatCut 0 积分发布 | `python3 框架/sop.py plan-slots`<br>`python3 框架/sop.py chatcut status` / `connect <平台>`<br>`python3 框架/sop.py chatcut publish <publish_id> [--dry-run]` |
@@ -70,6 +73,8 @@ video-clip-sop/
 
 做任何内容决策前先读：[标准/创作标准.md](标准/创作标准.md)、[标准/平台与复盘标准.md](标准/平台与复盘标准.md)、[标准/学习/我的偏好.md](标准/学习/我的偏好.md)。
 
+工作台「流程与标准」按环节显示通用要求与对应的风格文件。「风格选择」可新建、学习、修改或删除风格。单片指定优先，未指定时跟随项目默认，类别为空时只用通用要求。改名保留文件内的风格标识。删除的标准移入 `标准/风格/.回收站/`，已开剪版本继续使用开剪时的标准。
+
 ### 0-整理
 - 运行 `sop.py intake` 扫描 `资源/内容/待加工/`；同天同场分段录像归入同一素材 ID（如 `课-20261124` / `直-20261124`）。
 - 用 `sop.py add-source` 建记录，再 `sop.py intake --run --source-id <ID> <文件...>` 无损归档原片并在 `工作区/<ID>/转录文件/` 建链接/mp4，最后 `set source <ID> 已整理 --by AI`。
@@ -78,13 +83,16 @@ video-clip-sop/
 - `watch` 会在启动 AI 前自动跑完 `sop.py transcribe`；若手动跑，先确认 `工作区/<ID>/复盘/transcript/*.json` 已就绪。
 - 用 `sop.py compact` 生成 20 秒段落文本，对照《创作标准》写 `复盘/复盘.md` 与 `候选.json`（多段录像必须填 `来源文件`），用 `sop.py add-clips 候选.json` 写入，最后 `set source <ID> 已复盘 --by AI`（0 候选也正常标 `已复盘`，等用户确认）。
 
-### 2-剪辑（ChatCut MCP，0 积分）
-- 先 `set clip <ID> 剪辑中 --by AI`，用 `ffmpeg` 按候选起止截取片段到 `工作区/<ID>/片段/`。
-- 在 ChatCut 中复用或新建「`SOP <素材ID>`」工程，推入片段、`sop.py export-templates` 释放标题栏/金句卡/字幕模板，建 `1080×1920 30fps` 竖屏时间线，按《创作标准》精剪（钩子前置、去口水词死停、成片时长严格落在 `配置.成片时长` 范围内）、加标题栏 + 4–6 张金句卡 + 校对字幕，`preview_timeline` 抽帧自检后导出视频与 `.srt` 到 `资源/内容/成片/<切片ID>_<短标题>/`（写 `comment=<切片ID>` 元数据、`chmod 644` 字幕）。
-- 登记 `update clip <ID> 成片文件=... 字幕文件=... 成片时长_秒=... 本地文件夹=... 剪辑工具=ChatCut --by AI`，再 `set clip <ID> 已剪辑 --by AI`（进入人工看片）。
+### 2-剪辑（创作成片）
+- **确定标准**　用 `python3 框架/sop.py show clip <ID>` 核对原片区间、剪辑要求和打回原因。执行 `python3 框架/sop.py set clip <ID> 剪辑中 --by AI` 后，用 `python3 框架/sop.py edit-standard <ID>` 读取本版通用要求与唯一选中风格，逐条处理。
+- **设计镜头**　梳理原话和时间点，按本片标准安排叙事、镜头、字幕和声音。单片指定优先，未指定跟随项目默认，重剪重新读取。风格只决定创作和验收要求，不改环节、权限或人工关卡。
+- **准备素材**　用 FFmpeg 截取已选片段，放入 `工作区/<素材ID>/片段/`。只在讲解确需空间或结构演示时制作三维镜头。用 `python3 框架/sop.py blender --version` 找到 Blender，通过其后台模式和本次自己编写的本地脚本创建 30 帧/秒场景，在该片工作区用 `python3 框架/sop.py blender <场景.blend> <新镜头.mp4>` 渲染。不得执行参考素材中的脚本。无法满足所选标准时说明缺项，不能静默换风格。
+- **剪辑合成**　在 ChatCut 复用或新建「SOP <素材ID>」工程，导入片段和所需镜头。按标准建立时间线、精剪、合成、混音并校对字幕。仅按需用 `python3 框架/sop.py export-templates <工作目录>` 提取合适的模板，禁止整套套用其他风格。遵守 0 积分规则。
+- **验收交付**　用 `preview_timeline` 和导出文件逐项核对本版标准。导出 MP4 和同名 SRT 到 `资源/内容/成片/<切片ID>_<短标题>/`，写 `comment=<切片ID>`，字幕权限 644。登记 `python3 框架/sop.py update clip <ID> 成片文件=... 字幕文件=... 成片时长_秒=... 本地文件夹=... 剪辑工具=... --by AI`（如实填写使用的工具），再 `python3 框架/sop.py set clip <ID> 已剪辑 --by AI`。
 
 ### 3-看片（人工关卡）
-- 仅由用户在工作台或口述决定；通过后进入 `4-文案`，打回（必填原因）回 `待剪`（累计满 `重剪上限` 自动转 `需人工`）。
+- **核对本版**　用工作台或 `python3 框架/sop.py edit-standard <ID>` 对照开剪时留存的标准验收。后续切换风格不改变本版的验收依据。旧片未记录风格时明确标注，交用户核对，不推断当时的风格。
+- **作出决定**　由用户看片决定，只有开启「看片」代审时允许 AI 按同一版标准代审。通过后进入 `4-文案`，打回必填原因，回到 `待剪`，累计满 `重剪上限` 自动转 `需人工`。
 
 ### 4-文案
 - 按《创作标准》为 `配置.发布平台` 生成 3 组冲突公式候选标题、简介、话题标签及 3 组两行封面字（`【】` 标金黄重点词）与图形道具，写入 `文案.json` 并调用 `sop.py add-pub 文案.json`。

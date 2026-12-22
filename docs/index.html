@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>百搭剪辑 · 把录像扔进去，剩下的交给它</title>
-<meta name="description" content="百搭剪辑：开源的 AI 视频工作流。长录像自动转写、挑片段、剪辑、写文案、做封面、多平台定时发布，再用发布数据反过来优化自己。交给任何 AI Agent 都能跑，越用越像你。">
-<meta property="og:title" content="百搭剪辑 · 一个会长成你样子的 AI 剪辑团队">
-<meta property="og:description" content="长录像 → 切片 → 文案 → 封面 → 多平台定时发布 → 数据回流优化。开源免费，本地运行。">
+<title>百搭剪辑 · 把长录像剪成你的风格</title>
+<meta name="description" content="百搭剪辑是一款开源的本地 AI 剪辑工作台。从课程、直播和访谈中挑片段，按单片风格剪辑、做封面、写文案，再通过 ChatCut 定时发布和复盘作品数据。">
+<meta property="og:title" content="百搭剪辑 · 把长录像剪成你的风格">
+<meta property="og:description" content="在工作台直接看流程、改标准。选片、成片、封面、文案可以跟随项目默认，也可以为每条片子单独选择。">
 <meta name="theme-color" content="#0a0a0d">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0a0d'/%3E%3Cpath d='M18 16h18a10 10 0 0 1 0 20H18zM18 36h20a10 10 0 0 1 0 20H18z' fill='none' stroke='%23f5c04a' stroke-width='6'/%3E%3C/svg%3E">
 <style>
 :root{
   --bg:#0a0a0d;--bg2:#121217;--card:#16161c;--line:#26262f;--line2:#33333d;
-  --tx:#f2f2f5;--tx2:#a9a9b6;--tx3:#6f6f7c;
+  --tx:#f2f2f5;--tx2:#a9a9b6;--tx3:#9494a3;
   --gold:#f5c04a;--gold2:#ffdf8a;--goldbg:rgba(245,192,74,.10);
   --me:#7cc4ff;--mebg:rgba(124,196,255,.10);--ok:#5fd39a;
   --r:16px;
@@ -24,7 +24,7 @@ a{color:inherit;text-decoration:none}
 .wrap{max-width:1160px;margin:0 auto;padding:0 24px}
 .gold{color:var(--gold)}
 .dim{color:var(--tx2)}
-section{padding:110px 0;position:relative;scroll-margin-top:40px}
+section{padding:94px 0;position:relative;scroll-margin-top:64px}
 .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;letter-spacing:.12em;color:var(--gold);font-weight:600;margin-bottom:18px}
 .eyebrow::before{content:"";width:22px;height:2px;background:var(--gold);border-radius:2px}
 h2{font-size:clamp(30px,4.4vw,48px);line-height:1.2;font-weight:800;letter-spacing:-.01em;margin-bottom:18px}
@@ -47,8 +47,8 @@ nav .links a:hover{color:var(--tx)}
 .hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
 .tag{display:inline-flex;gap:8px;align-items:center;padding:6px 14px;border-radius:999px;background:var(--goldbg);border:1px solid rgba(245,192,74,.25);color:var(--gold2);font-size:13px;margin-bottom:26px}
 .tag i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(95,211,154,.18);font-style:normal}
+h1,h2,.lead,.hero p.sub,.look-notes p{text-wrap:balance}
 h1{font-size:clamp(40px,6vw,68px);line-height:1.12;font-weight:900;letter-spacing:-.02em;margin-bottom:22px}
-h1 .gold{background:linear-gradient(100deg,var(--gold),var(--gold2) 60%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
 .hero p.sub{font-size:19px;color:var(--tx2);margin-bottom:34px;max-width:560px}
 .hero p.sub b{color:var(--tx);font-weight:600}
 
@@ -61,7 +61,7 @@ h1 .gold{background:linear-gradient(100deg,var(--gold),var(--gold2) 60%,var(--go
 .btn.done{background:var(--ok)}
 .hint{font-size:13px;color:var(--tx3);margin-top:12px}
 .agents{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px;align-items:center;font-size:13px;color:var(--tx3)}
-.agents span.a{padding:4px 11px;border-radius:8px;background:var(--bg2);border:1px solid var(--line);color:var(--tx2)}
+
 
 /* 首屏动画:迷你工作台 */
 .demo{background:linear-gradient(180deg,#17171e,#111116);border:1px solid var(--line2);border-radius:20px;box-shadow:0 40px 100px -40px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.02) inset;overflow:hidden}
@@ -485,23 +485,50 @@ h1 .gold{background:linear-gradient(100deg,var(--gold),var(--gold2) 60%,var(--go
 @keyframes dash{to{stroke-dashoffset:-60}}
 .flowline{stroke-dasharray:6 14;animation:dash 2.4s linear infinite}
 
-/* 新形态 */
-.form::before{content:"";position:absolute;left:50%;top:0;width:min(1100px,100%);height:520px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(245,192,74,.10),transparent);pointer-events:none}
-.form .wrap{position:relative}
-.quote{font-size:clamp(24px,3.4vw,36px);font-weight:800;line-height:1.45;max-width:880px;margin:0 auto 54px;text-align:center}
-.quote .gold{font-weight:900}
-.cmp{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;font-size:15px}
-.cmp th,.cmp td{padding:18px 20px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
-.cmp tr:last-child td{border-bottom:0}
-.cmp th{font-size:14px;color:var(--tx3);font-weight:600;background:var(--bg2)}
-.cmp td:first-child{color:var(--tx3);width:15%;font-size:14px}
-.cmp td{color:var(--tx2);width:28%}
-.cmp .us{color:var(--tx);background:rgba(245,192,74,.05)}
-.cmp th.us{color:var(--gold);background:rgba(245,192,74,.10)}
-.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:22px}
-.three div{padding:20px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg2)}
-.three b{display:block;font-size:16px;margin-bottom:6px}
-.three p{font-size:14px;color:var(--tx2)}
+/* 用同一段素材对照项目默认与单片选择 */
+#form{padding-top:56px}
+#form .lead{max-width:760px}
+.studio{display:grid;grid-template-columns:206px minmax(0,1fr);margin-top:34px;border:1px solid var(--line2);background:var(--card);border-radius:20px;overflow:hidden}
+.studio button{background:none;border:0;color:var(--tx2);font:inherit;cursor:pointer;border-radius:9px;min-height:44px}
+.studio button[aria-pressed=false]:hover{color:var(--tx);background:#ffffff07}
+.kinds{padding:25px 16px;background:var(--bg2);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:7px}
+.kinds button{display:flex;align-items:center;padding:13px 18px;font-size:15px;font-weight:600}
+.kinds svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;margin-right:12px}
+.kinds [aria-pressed=true]{color:var(--gold2);background:var(--goldbg)}
+.example{padding:22px 26px 24px;min-width:0}
+.scope{margin:0 auto 20px;display:flex;max-width:264px;border:1px solid var(--line2);padding:3px;border-radius:12px;background:var(--bg)}
+.scope button{flex:1;font-size:14px;min-height:38px;font-weight:600}
+.scope [aria-pressed=true]{background:#35353f;color:var(--tx)}
+#look-art{display:grid;place-items:center;background:#0c0d12;border-radius:12px;overflow:hidden;min-height:clamp(208px,24vw,300px)}
+#look-art svg{display:block;width:100%;max-width:680px;height:auto}
+.look-notes{display:flex;justify-content:space-between;gap:10px 22px;align-items:center;flex-wrap:wrap;padding-top:18px}
+.look-notes h3{font-size:18px;line-height:1.5}
+.look-notes p,.demo-note{font-size:14px;color:var(--tx2)}
+.look-notes p{margin-top:4px}
+.look-notes a{color:var(--gold2);font-size:14px}
+.demo-note{margin-top:18px}
+.look-text{padding:24px 28px;border-inline-start:3px solid var(--gold);max-width:90%}
+.look-text b{font-size:clamp(18px,2.4vw,28px);line-height:1.5}
+.look-text p{color:var(--tx2);font-size:clamp(13px,1.5vw,17px);margin-top:10px}
+.look-text.alt{border-color:var(--me)}
+a:focus-visible,button:focus-visible,[role="switch"]:focus-visible{outline:2px solid var(--me);outline-offset:3px}
+.look-notes a:hover,.tag:hover,.vb a:hover{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:820px){
+  .studio{grid-template-columns:minmax(0,1fr)}
+  .kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:10px;border:0;border-bottom:1px solid var(--line)}
+  .kinds button{justify-content:center;font-size:14px;padding:8px 0}
+  .kinds svg{margin-right:6px;width:18px}
+  .example{padding:16px}
+}
+@media(max-width:580px){
+  .kinds button span{display:none}
+  #look-art{min-height:166px}
+  .look-text{padding:8px 12px}
+  .look-notes{padding-top:14px}
+  .look-notes h3{font-size:16px}
+  .scope{margin-bottom:14px}
+  #form{padding-top:24px}
+}
 
 /* 安心 */
 .safe{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:46px}
@@ -549,6 +576,34 @@ footer .by b{color:var(--tx)}
 footer .fl{display:flex;gap:22px;margin-left:auto;flex-wrap:wrap}
 footer a:hover{color:var(--gold)}
 
+.hero-links{display:flex;align-items:center;gap:24px;margin:0 0 26px;font-size:16px;font-weight:650}
+.hero-links a{padding:10px 0;color:var(--tx)}
+.hero-links a:first-child{color:var(--gold2);border-bottom:2px solid var(--gold)}
+.hero-links a:hover{color:var(--gold)}
+.hero .hint,.hero .agents,.demo .bar,.demo .file small,.demo .steps li,.demo .steps .st{color:var(--tx2)}
+.hero .agents{margin-top:16px}
+.hero .steps li{padding:5px 9px;grid-template-columns:14px 1fr auto;gap:12px}
+.hero .steps .n{width:8px;height:8px;margin:auto;border:1.5px solid currentColor;border-radius:50%;filter:none}
+.hero .steps .me .n,.hero .steps .me:not(.ok) .st{color:var(--me);opacity:1}
+.hero .steps .ok .n,.hero .steps .ok .st{color:var(--ok)}
+.hero .steps .run .n,.hero .steps .ok .n{background:currentColor}
+.hero .steps .run .st{color:var(--gold)}
+.hero .steps .me.run .st{color:var(--me)}
+.hero .steps .run{color:var(--tx)}
+.demo .file svg{width:20px;stroke:var(--gold);fill:none;stroke-width:1.6}
+#release-2026-12-22{scroll-margin-top:100px}
+.vlog .ve{grid-template-columns:146px minmax(0,1fr)}
+.vlog .vd{color:var(--tx2)}
+.vlog .vd span{margin-left:6px}
+#form .lead{text-wrap:pretty}
+.copybox .txt{overflow-wrap:anywhere}
+@media(max-width:600px){
+  .vlog .ve{grid-template-columns:1fr}
+  .vlog{padding-left:18px}
+  .vlog .ve::before{left:-25px}
+  .vlog .ve.new .vb{padding:14px}
+}
+
 /* 进场 */
 .rv{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s ease}
 .rv.vis{opacity:1;transform:none}
@@ -557,7 +612,6 @@ footer a:hover{color:var(--gold)}
 @media (max-width:1000px){
   .hero .wrap,.grow{grid-template-columns:1fr}
   .safe{grid-template-columns:1fr 1fr}
-  .three{grid-template-columns:1fr}
   nav .links{display:none}
   nav .gh{margin-left:auto}
 }
@@ -567,12 +621,10 @@ footer a:hover{color:var(--gold)}
   .safe{grid-template-columns:1fr}
   .copybox{flex-direction:column;align-items:stretch}
   .copybox .btn{justify-content:center}
-  .cmp{font-size:13.5px}
-  .cmp th,.cmp td{padding:12px 10px}
   footer .fl{margin-left:0}
 }
 @media (prefers-reduced-motion:reduce){
-  *{animation:none!important;transition:none!important}
+  *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .rv{opacity:1;transform:none}
 }
 </style>
@@ -586,9 +638,9 @@ footer a:hover{color:var(--gold)}
       百搭剪辑
     </a>
     <div class="links">
-      <a href="#how">怎么跑</a>
+      <a href="#form">风格选择</a>
+      <a href="#how">流程演示</a>
       <a href="#get">能拿到什么</a>
-      <a href="#form">新形态</a>
       <a href="#log">版本记录</a>
       <a href="#faq">常见问题</a>
     </div>
@@ -603,22 +655,21 @@ footer a:hover{color:var(--gold)}
 <header class="hero" id="top">
   <div class="wrap">
     <div>
-      <div class="tag"><i></i>开源免费 · 本地运行 · MIT 协议</div>
-      <h1>把录像扔进去，<br><span class="gold">剩下的交给它</span></h1>
-      <p class="sub">百搭剪辑是一个<b>会长成你样子的 AI 剪辑团队</b>：长录像自动转写、挑片段、剪辑、写文案、做封面、多平台定时发布，再用发布数据反过来改进自己。</p>
+      <a class="tag" href="#log"><i></i>12 月 22 日更新 · 查看版本记录</a>
+      <h1>把长录像<br>剪成你的风格</h1>
+      <p class="sub">把课程、直播和访谈剪成竖屏短片。<b>每条片子都能单独选风格</b>，从审核、定时发布到复盘都在同一个工作台。</p>
+      <div class="hero-links"><a href="#form">试试单片风格</a><a href="#how">看完整流程</a></div>
       <div class="copybox">
         <div class="txt" id="short1"></div>
         <button class="btn" data-copy="short"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>复制一句话</span></button>
       </div>
-      <div class="hint">粘贴给你的 AI Agent，它会帮你下载、安装、配置好，需要你动手的地方会停下来告诉你。</div>
-      <div class="agents">支持
-        <span class="a">Claude Code</span><span class="a">Codex</span><span class="a">Cursor CLI</span><span class="a">Pi</span>
-      </div>
+      <div class="hint">把安装提示词粘贴给你的 AI 助手，按提示完成本机部署。</div>
+      <div class="agents">开源免费 · 本地工作台 · MIT 协议</div>
     </div>
 
-    <div class="demo" aria-label="工作台演示动画">
-      <div class="bar"><i></i><i></i><i></i><span>百搭剪辑 · 工作台</span></div>
-      <div class="file" id="dfile"><div class="ic">🎬</div><div><span id="dname">直播回放-2小时.mp4</span><small id="dsub">等待放入收件箱…</small></div></div>
+    <div class="demo" aria-label="工作台流程演示">
+      <div class="bar"><i></i><i></i><i></i><span>百搭剪辑 · 流程演示</span></div>
+      <div class="file" id="dfile"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg></div><div><span id="dname">直播回放-2小时.mp4</span><small id="dsub">等待导入录像…</small></div></div>
       <ul class="steps" id="dsteps"></ul>
       <div class="plats" id="dplats"><span>抖音</span><span>视频号</span><span>小红书</span><span>B站</span><span>快手</span></div>
       <div class="log" id="dlog">&nbsp;</div>
@@ -626,12 +677,39 @@ footer a:hover{color:var(--gold)}
   </div>
 </header>
 
+<!-- 交互演示只用网页内的示例，不连接本地工作台 -->
+<section id="form">
+  <div class="wrap">
+    <h2>只给这一条换个风格</h2>
+    <p class="lead">选片、成片、封面、文案各有一个「标准版」。试着切换下方的「跟随默认」和「只改这条」，看看同一段内容的两种做法。</p>
+    <div class="studio" id="style-demo">
+      <div class="kinds" role="group" aria-label="预览风格类别">
+        <button type="button" data-kind="pick" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="m8 8 13 12M8 16 21 4"/></svg>选片<span>风格</span></button>
+        <button type="button" data-kind="edit" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 5v14M18 5v14M2 10h4m-4 4h4m12-4h4m-4 4h4"/></svg>成片<span>风格</span></button>
+        <button type="button" data-kind="cover" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m3 17 5-4 3 2 5-6 5 6"/></svg>封面<span>风格</span></button>
+        <button type="button" data-kind="copy" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4M13 21h8"/></svg>文案<span>风格</span></button>
+      </div>
+      <div class="example">
+        <div class="scope" role="group" aria-label="切换风格示例">
+          <button type="button" data-mode="default" aria-pressed="true">跟随默认</button>
+          <button type="button" data-mode="custom" aria-pressed="false">只改这条</button>
+        </div>
+        <div id="look-art" aria-hidden="true"></div>
+        <div class="look-notes">
+          <div aria-live="polite" aria-atomic="true"><h3 id="look-title">封面风格 · 标准版</h3><p id="look-note">用两行大字突出标题，搭配与主题直接相关的图形。</p></div>
+          <a id="look-source" href="https://github.com/CrazyGoudanli/video-clip-sop/tree/main/标准/风格" target="_blank" rel="noopener">查看标准文件 ↗</a>
+        </div>
+      </div>
+    </div>
+    <p class="demo-note">「只改这条」演示自定义风格。你可以在工作台新建、编辑或删除风格，也可以拖入视频、图片或文字，让 Codex 学习。每套风格单独保存在本机。</p>
+  </div>
+</section>
+
 <!-- 怎么跑 -->
 <section id="how" style="padding-top:70px">
   <div class="wrap">
-    <div class="eyebrow rv">怎么跑</div>
-    <h2 class="rv">先看它跑一遍：<br>能全自动，但关键的事<span class="gold">你说了算</span></h2>
-    <p class="lead rv">看一个模拟案例：一节 2 小时的直播课，从扔进去到排好发布，再到回收数据。<span style="color:var(--me)">蓝色</span>是等你拍板的地方；途中弹出的<span class="gold">金色卡片</span>，是它的四个本事：全自动、自我迭代、学习能力、数据优化。</p>
+    <h2 class="rv">从两小时直播课到三条短片</h2>
+    <p class="lead rv">点选任一环节，看看这场模拟剪辑的进度。<span style="color:var(--me)">蓝色</span>标出四个审核环节。你可以在演示里打开 AI 代审，看看流程如何变化。</p>
     <div class="sim rv" id="sim">
       <div class="simbar">
         <div class="dots"><i></i><i></i><i></i></div><span>百搭剪辑 · 工作台（模拟案例）</span>
@@ -655,8 +733,8 @@ footer a:hover{color:var(--gold)}
 <section id="get">
   <div class="wrap">
     <div class="eyebrow rv">你能拿到什么</div>
-    <h2 class="rv">以前一整天的活，<span class="gold">现在你只点 4 下</span></h2>
-    <p class="lead rv">剪一条长录像，以前要自己做的事，现在都交给它。你只在 4 个地方点一下；打开 AI 代审，连这 4 下也能省。</p>
+    <h2 class="rv">四个环节，由你拍板</h2>
+    <p class="lead rv">剪辑审核按环节列出待办。你可以预览片段、核对成片、挑选封面，最后确认发布账号、文案和定时时间。</p>
 
     <div class="ba sc scE rv">
       <div class="before">
@@ -675,14 +753,14 @@ footer a:hover{color:var(--gold)}
         </ol>
       </div>
       <div class="after">
-        <div class="bah">现在，你只做这 4 下</div>
+        <div class="bah">在工作台集中审核</div>
         <div class="taps">
           <div class="tp" style="--d:2.1s"><span>👆</span><b>挑片段</b><small>从候选里勾几条</small></div>
           <div class="tp" style="--d:2.3s"><span>👀</span><b>看成片</b><small>满意就点通过</small></div>
           <div class="tp" style="--d:2.5s"><span>🖼️</span><b>选封面</b><small>三张里挑一张</small></div>
-          <div class="tp" style="--d:2.7s"><span>✅</span><b>点授权</b><small>确认定时发布</small></div>
+          <div class="tp" style="--d:2.7s"><span>✅</span><b>确认发布</b><small>确认定时发布</small></div>
         </div>
-        <div class="aih">其余的，全由 AI 接手 ✓</div>
+        <div class="aih">每个环节都可单独开启 AI 代审</div>
       </div>
     </div>
 
@@ -694,14 +772,14 @@ footer a:hover{color:var(--gold)}
           <div class="phone"><div class="pt">新手 3 个坑</div><div class="blob"></div><div class="sb">第一个坑是……</div><div class="pb"><i style="width:100%"></i></div></div>
           <div class="phone"><div class="pt">别让 AI 写废话</div><div class="blob"></div><div class="sb">换个问法就行</div><div class="pb"><i style="width:100%"></i></div></div>
         </div></div>
-        <b>一条录像 → 好几条成片</b><p>竖屏、去掉废话和停顿、带字幕和标题栏，直接放进「成片」文件夹。</p>
+        <b>一条录像 → 好几条成片</b><p>按本片选中的风格精剪，校对字幕，交付竖屏视频和同名字幕文件。</p>
       </div>
       <div class="dv rv">
         <div class="dvv"><div class="covs">
           <div class="cov"><span class="shp cube"></span><b>第一句就<em>问错了</em></b></div>
           <div class="cov h"><span class="shp cube"></span><b>第一句就<em>问错了</em></b></div>
         </div></div>
-        <b>竖版 + 横版封面</b><p>按你的参考风格，用文字加图形做封面，不放真人。各平台要的尺寸都备好。</p>
+        <b>竖版 + 横版封面</b><p>按你的参考风格，用文字和图形做封面，备好各平台需要的尺寸。</p>
       </div>
       <div class="dv rv">
         <div class="dvv"><div class="cps">
@@ -710,7 +788,7 @@ footer a:hover{color:var(--gold)}
           <div><i>小红书</i>AI 新手必看｜第一句话决定一切 ✨</div>
           <div><i>B站</i>【AI 入门】为什么你的 AI 总答非所问？</div>
         </div></div>
-        <b>每个平台一版文案</b><p>标题、简介、话题标签按各平台的调性分别写，不是一稿多发。</p>
+        <b>每个平台一版文案</b><p>标题、简介和话题标签按各平台的阅读习惯分别写。</p>
       </div>
       <div class="dv rv">
         <div class="dvv"><div class="sch">
@@ -719,31 +797,8 @@ footer a:hover{color:var(--gold)}
           <div><span>小红书</span><em>明天 12:00 ✓</em></div>
           <div><span>B站</span><em>明天 12:00 ✓</em></div>
         </div></div>
-        <b>排好的定时发布</b><p>在各平台后台设好定时，再逐个回去核对，确认真的排上了。每个平台每天最多 2 条，排满了自动顺延到第二天。</p>
+        <b>排好的定时发布</b><p>通过 ChatCut 逐条定时提交。在「作品数据」里核对排期，发布后跟踪播放和互动表现。</p>
       </div>
-    </div>
-  </div>
-</section>
-
-<!-- 新形态 -->
-<section id="form" class="form">
-  <div class="wrap">
-    <div style="text-align:center"><div class="eyebrow rv">一种新的软件形态</div></div>
-    <p class="quote rv">它不是工具，也不是 Skill。<br>它是一份<span class="gold">任何 AI 都读得懂的说明书</span>，<br>在你手里长成你的版本。</p>
-    <div class="rv" style="overflow-x:auto">
-      <table class="cmp">
-        <tr><th></th><th>传统软件</th><th>Skill / 插件</th><th class="us">百搭剪辑</th></tr>
-        <tr><td>本体是什么</td><td>写死的程序代码</td><td>一段教 AI 做某件事的说明</td><td class="us">一整套流程 + 标准 + 工具，全写成 AI 读得懂的文件</td></tr>
-        <tr><td>谁来运行</td><td>你自己点按钮</td><td>AI 在对话里调用一下</td><td class="us">你选的 AI Agent 驱动全流程，按时自动接着干</td></tr>
-        <tr><td>怎么升级</td><td>等开发者发新版</td><td>手动改说明</td><td class="us">用着用着就长：你的选择和发布数据会变成新标准</td></tr>
-        <tr><td>为谁定制</td><td>所有人都一样</td><td>通用，不认识你</td><td class="us">每个人跑出来都是不一样的版本</td></tr>
-        <tr><td>换工具</td><td>重新开发</td><td>重写</td><td class="us">流程和标准不动，只换工具那一层</td></tr>
-      </table>
-    </div>
-    <div class="three">
-      <div class="rv"><b>📐 流程</b><p>有哪些环节、谁来拍板、出错怎么办。换 AI、换剪辑软件都不用改。</p></div>
-      <div class="rv"><b>✅ 标准</b><p>做成什么样算合格：选题、剪辑、文案、封面。会随你的选择和数据不断更新。</p></div>
-      <div class="rv"><b>🧰 工具</b><p>具体用什么软件、什么命令。想换工具，只改这一层。</p></div>
     </div>
   </div>
 </section>
@@ -759,7 +814,7 @@ footer a:hover{color:var(--gold)}
       <div class="rv"><span class="e">🔒</span><b>账号你自己管</b><p>不碰密码，不代填账号。登录、扫码、验证码都由你来。</p></div>
       <div class="rv"><span class="e">💰</span><b>要花钱就停</b><p>任何会扣积分、要付费的地方，都先停下问你。</p></div>
       <div class="rv"><span class="e">🎞️</span><b>原片不动</b><p>原始录像只挪位置做归档，不删除、不修改。</p></div>
-      <div class="rv"><span class="e">💻</span><b>数据在你电脑上</b><p>状态、记录、转写都在本机，转写也在本机跑，不上传。</p></div>
+      <div class="rv"><span class="e">💻</span><b>本地保存，按需分析</b><p>本机转写并保存任务记录。使用 AI 分析时，相关文字、参考帧或汇总指标会交给相应服务处理。</p></div>
       <div class="rv"><span class="e">🛑</span><b>随时喊停</b><p>任何一步觉得不对，点「不做了」就关掉；AI 正在做的会等它停下再关，以后还能改回来。</p></div>
       <div class="rv"><span class="e">⏳</span><b>卡住会提醒</b><p>做太久、排太久、剪到一半断了，都会放进「等你处理」，不会悄悄卡在那。</p></div>
       <div class="rv"><span class="e">🎯</span><b>宁缺毋滥</b><p>话说一半的、课前闲聊的不硬凑；一场里没有好段落，就告诉你“这场不剪”。</p></div>
@@ -770,9 +825,18 @@ footer a:hover{color:var(--gold)}
 <!-- 版本记录 -->
 <section id="log" style="padding-top:40px">
   <div class="wrap">
-    <div style="text-align:center"><div class="eyebrow rv">版本记录</div><h2 class="rv">它一直在长</h2></div>
+    <h2 class="rv" style="text-align:center">版本记录</h2>
     <div class="vlog">
-      <div class="ve new rv"><div class="vd">2026-12-13<span>最新</span></div><div class="vb"><b>极致瘦身 5 文件架构 · 5 大平台全切 ChatCut 0 积分自动发布</b>
+      <div class="ve new rv" id="release-2026-12-22"><div class="vd"><time datetime="2026-12-22">2026-12-22</time><span>最新</span></div><div class="vb">
+        <b>工作台更新 · 每条片子都能单独选风格</b>
+        <ul>
+          <li><b>四类风格独立管理。</b>选片、成片、封面和文案各带一个「标准版」。每套风格都能编辑、删除，也能拖入素材让 Codex 学习。<a class="gold" href="#form">试试风格选择</a></li>
+          <li><b>单片设置。</b>未指定时跟随项目默认。开剪时会保存这版成片标准，之后换风格，看片仍按原版验收。重剪时读取新选择。</li>
+          <li><b>流程与标准合并。</b>点进环节即可查看执行步骤和对应文件，直接编辑标准。需要三维演示时，可用 Blender 在本机渲染镜头。</li>
+          <li><b>审核与复盘。</b>在工作台查看每个环节的任务数、预览片段和封面。通过 ChatCut 同步发布账号与作品表现，也可用 T3 Code CLI 根据汇总指标生成建议。</li>
+        </ul>
+      </div></div>
+      <div class="ve rv"><div class="vd">2026-12-13</div><div class="vb"><b>极致瘦身 5 文件架构 · 5 大平台全切 ChatCut 0 积分自动发布</b>
         <ul>
           <li><b>项目极致瘦身（体积降超 99%）</b>：拆掉历史多层子目录与废弃浏览器脚本，全项目核心引擎压进 <code>框架/sop.py</code>、<code>server.py</code>、<code>index.html</code> 3 个文件，根目录清爽只留关键入口，代码总量不到 0.6 MB。</li>
           <li><b>5 大平台全切 ChatCut 桌面连接器</b>：抖音、B站、视频号、小红书、快手全部升级为 ChatCut 0 积分单条串行定时发布 + 自动回填作品链接与 24h/72h/7d 播放数据，内置防重、僵尸队列自清理与本地定时兜底。</li>
@@ -803,8 +867,9 @@ footer a:hover{color:var(--gold)}
   <div class="wrap">
     <div style="text-align:center"><div class="eyebrow rv">常见问题</div><h2 class="rv">你可能想问</h2></div>
     <div class="faq">
-      <details class="rv"><summary>要花钱吗？</summary><p>项目本身开源免费（MIT 协议）。转写在你电脑上跑，不花钱；剪片之前主要用的是你 AI 账号的额度。剪辑时用的 ChatCut 如果要扣积分，会先停下来问你。</p></details>
-      <details class="rv"><summary>需要什么电脑和软件？</summary><p>目前只支持 Mac（Apple 芯片），需要安装 ChatCut 来剪辑，再加上一个支持的 AI Agent：Claude Code（推荐）、Codex、Cursor CLI 或 Pi。缺什么，它会帮你检查、能装的直接装。</p></details>
+      <details class="rv"><summary>要花钱吗？</summary><p>项目按 MIT 协议开源，本机转写免费。AI 处理会使用你所选服务的额度。工作流只使用 ChatCut 的 0 积分工具。</p></details>
+      <details class="rv"><summary>需要什么电脑和软件？</summary><p>使用 Apple 芯片的 Mac 和 ChatCut 桌面端。示例配置默认用 Codex，也可切换到 Claude Code、Antigravity、GitHub Copilot、Grok CLI、Pi 或 Cursor CLI。风格学习需要 Codex，三维渲染和作品数据总结分别按需安装 Blender 和 T3 Code CLI。</p></details>
+      <details class="rv"><summary>换风格会影响已经剪好的片子吗？</summary><p>每条片子开始剪辑时都会保存本版成片标准。改项目默认或为单片换风格，只对之后开剪或重剪的版本生效。以前没有记录标准的成片，仍需人工核对。</p></details>
       <details class="rv"><summary>适合什么样的视频？</summary><p>课程、直播、访谈、论坛这类长录像最合适，会被剪成竖屏短视频。默认每条 1–3 分钟，以把一个话题说完为准；剪多长、什么风格、发哪些平台，都可以在第一次启动时告诉它，之后也能随时改。</p></details>
       <details class="rv"><summary>支持哪些平台？</summary><p>抖音、B站、视频号、小红书、快手 5 大国内平台均已支持通过 ChatCut 桌面连接器 0 积分单条串行定时发布与数据回填，登录扫码由你自己完成，想发哪几个在配置里随时勾选。</p></details>
       <details class="rv"><summary>会不会自己乱发、乱改？</summary><p>不会。默认在挑片段、看成片、选封面、确认发布这 4 步等你拍板；发布只会设成定时；标准的修改只提建议，你同意后才生效。想更省心，可以逐个打开「AI 代审」开关。AI 做到一半觉得不对，也能随时点「不做了」关掉。</p></details>
@@ -828,7 +893,7 @@ footer a:hover{color:var(--gold)}
       <pre id="fullp"></pre>
       <button class="btn" data-copy="full"><span>复制完整版</span></button>
     </details>
-    <p class="req rv">Mac（Apple 芯片） · ChatCut · Claude Code / Codex / Cursor CLI / Pi 任选其一</p>
+    <p class="req rv">Mac（Apple 芯片） · ChatCut · Codex 或其他受支持的 AI 驱动</p>
   </div>
 </section>
 
@@ -851,7 +916,7 @@ const FULL=`请把 ${REPO} 克隆到我的电脑（没有 git 就先帮我装）
 参考 配置.example.json 一次问我一两题生成 配置.json，
 运行 python3 框架/sop.py check --fix，缺的工具你能装就直接装，需要我操作的用大白话告诉我并等我，
 最后运行 python3 框架/sop.py verify，用大白话告诉我结果和下一步。
-不要编造路径或账号，不代填密码，人工关卡（挑选 / 看片 / 授权发布 / 改标准）不要代做。`;
+不要编造路径或账号，不代填密码，人工关卡（挑片段 / 看成片 / 选封面 / 确认发布 / 同意改标准）不要代做。`;
 document.getElementById("short1").textContent=SHORT;
 document.getElementById("short2").textContent=SHORT;
 document.getElementById("fullp").textContent=FULL;
@@ -867,23 +932,120 @@ document.querySelectorAll("[data-copy]").forEach(b=>{
   });
 });
 
+/* 同一条片子的四项选择互不影响。示例不会改动工作台或请求用户素材。 */
+const looks={
+  pick:["选片","一条片段讲清一个话题，保留必要的前提、论据和结论。","直入案例","从现场的第一句提问开始，保留改写过程和回答前后的差别。"],
+  edit:["成片","以原声和现场画面为主，跟随讲述节奏剪辑。","逐步拆解","把提问过程拆成三步，每一步都在画面上标出要补充的信息。"],
+  cover:["封面","用两行大字突出标题，搭配与主题直接相关的图形。","蓝底问答","把问题放大，用一对对话框突出提问和回答。"],
+  copy:["文案","标题直说观众关心的问题，简介交代片中的具体做法。","对话开场","用课堂上的一句对话开头，再邀请读者试试同一个方法。"]
+};
+function exampleArt(kind,custom){
+  const ink=custom?"#8cc9ff":"#ffce64";
+  const svg=body=>`<svg viewBox="0 0 600 268" fill="#f5f5fa" font-weight="650">${body}</svg>`;
+  if(kind==="cover"){
+    const poster=(x,y,w,h)=>{
+      const tall=h>w, tx=tall?w/2:18, ty=tall?54:94;
+      return `<g transform="translate(${x} ${y})">
+        <rect width="${w}" height="${h}" rx="9" fill="${custom?"#154b9e":"#211e1b"}" stroke="${custom?"#4672b8":"#514431"}"/>
+        <g transform="translate(${tall?90:238} ${tall?166:108}) rotate(${custom?7:-8})">
+          <path d="M-40-32h63q11 0 11 11v28q0 11-11 11h-38l-22 14V18q-13 0-13-11v-28q0-11 10-11" fill="${custom?"#e8f7ff":"#a96a1e"}"/>
+          <path d="M-18 0h56q11 0 11 12v28q0 10-10 10v13L20 50h-38q-11 0-11-11V12q0-12 11-12" fill="${custom?"#81dafa":"#ffd870"}"/>
+          <path d="M-37-18h39m-39 10h25" stroke="${custom?"#2351a2":"#ffe3a1"}" stroke-width="4" stroke-linecap="round"/>
+          <g fill="#161923">${[-7,10,27].map(x=>`<circle cx="${x}" cy="25" r="4"/>`).join("")}</g>
+        </g>
+        <g text-anchor="${tall?"middle":"start"}" font-size="${tall?28:31}" font-weight="900">
+          <text x="${tx}" y="${ty}">${custom?"AI 答太泛？":"问 AI 之前"}</text>
+          <text x="${tx}" y="${ty+39}" fill="${custom?"#aeeaff":ink}">${custom?"这样追问":"先说清目标"}</text>
+        </g>
+      </g>`;
+    };
+    return svg(poster(38,14,180,240)+poster(258,20,304,228));
+  }
+  if(kind==="copy"){
+    return custom?`<div class="look-text alt"><b>“老师，为什么 AI 每次都答得这么空？”</b><p>我请他把同一个问题又问了一次。这回，只多说了要给谁看。</p></div>`:
+      `<div class="look-text"><b>AI 回答太笼统，怎么问才有用？</b><p>用一个课堂案例，演示怎样补上目标、读者和例子。</p></div>`;
+  }
+  if(kind==="pick"){
+    const a=custom?202:65,b=custom?519:556;
+    const wave=Array.from({length:134},(_,i)=>{
+      const x=32+4*i, h=6+Math.round(Math.abs(Math.sin(i*.45)*Math.cos(i*.071))*46);
+      return `<path d="M${x} ${131-h}v${2*h}" stroke="${x>a&&x<b?ink:"#444652"}" stroke-width="2.7"/>`;
+    }).join("");
+    return svg(`<rect x="${a}" y="66" width="${b-a}" height="130" rx="5" fill="${ink}" fill-opacity=".08" stroke="${ink}" stroke-width="2"/>
+      ${wave}<path d="M${a} 66v130M${b} 66v130" stroke="${ink}" stroke-width="7"/>
+      <g font-size="20" text-anchor="middle"><text x="300" y="40">${custom?"原提问　→　改写　→　对比回答":"交代背景　→　现场举例　→　总结方法"}</text></g>
+      <g fill="${ink}" font-size="19"><text x="${a-20}" y="232">${custom?"00:42":"00:12"}</text><text x="${b+18}" y="232" text-anchor="end">${custom?"01:54":"02:02"}</text></g>`);
+  }
+  const cuts=custom?["01 目标","02 读者","03 例子"]:["提问","现场讲解","回答"], widths=custom?[125,125,125]:[85,194,96];
+  let at=184;
+  return svg(`<rect x="25" y="10" width="137" height="244" rx="10" fill="#182330" stroke="#3c4d5f"/>
+    <rect x="26" y="69" width="135" height="83" fill="#81acc9"/>
+    <path d="M26 139l37-42 36 30 37-33 25 28v30H26Z" fill="#36516a"/><circle cx="116" cy="92" r="11" fill="#fff0bd"/>
+    <text x="94" y="48" fill="${ink}" font-size="18" text-anchor="middle">${custom?"02 读者":"怎么问 AI"}</text>
+    <text x="94" y="195" font-size="16" text-anchor="middle">这份写给谁看</text>
+    <g transform="translate(0 31)"><text x="184" y="16" font-size="18" fill="#c1c5ce">画面与字幕</text>
+      ${widths.map((w,i)=>{
+        const x=at;
+        at+=w+8;
+        return `<rect x="${x}" width="${w}" y="37" height="84" rx="6" fill="${ink}" opacity="${i===1?1:.25}"/>
+        <text x="${x+w/2}" y="85" fill="${i===1?"#16161c":"#fff"}" text-anchor="middle" font-size="19">${cuts[i]}</text>`;
+      }).join("")}
+      ${Array.from({length:97},(_,i)=>`<path d="M${187+4*i} 157v${Math.round(17*Math.cos(i*2.1)*Math.sin(i*.21))}" stroke="#80ccb5" stroke-width="2.8"/>`).join("")}
+      <path d="M368 25h18l-9 10Z" fill="white"/><path d="M377 27v156" stroke="white"/>
+      <text x="184" y="204" font-size="17" fill="#91cbbb">现场原声</text></g>`);
+}
+const studio=document.getElementById("style-demo"),overrides=new Set();
+let kind="cover";
+function renderExample(){
+  const custom=overrides.has(kind),[title,base,name,note]=looks[kind];
+  studio.querySelectorAll("[data-kind]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.kind===kind));
+  studio.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===(custom?"custom":"default")));
+  document.getElementById("look-art").innerHTML=exampleArt(kind,custom);
+  document.getElementById("look-title").textContent=title+"风格 · "+(custom?name+"（自定义示例）":"标准版");
+  document.getElementById("look-note").textContent=custom?note:base;
+  const source=document.getElementById("look-source");
+  source.href=REPO+"/blob/main/标准/风格/"+title+"风格/01-标准版.md";
+  source.textContent="查看"+title+"标准版 ↗";
+}
+studio.addEventListener("click",e=>{
+  const b=e.target.closest("button");
+  if(!b)return;
+  if(b.dataset.kind)kind=b.dataset.kind;
+  else if(b.dataset.mode==="custom")overrides.add(kind);
+  else overrides.delete(kind);
+  renderExample();
+});
+renderExample();
+
 /* 首屏动画 */
-const STEPS=[["📥","收件","AI"],["🎧","转写 + 复盘","AI"],["👤","挑片段","你"],["✂️","剪辑","AI"],["👤","看成片","你"],["✍️","写文案","AI"],["🎨","做封面","AI"],["👤","选封面 · 确认发布","你"],["⏰","定时发布","AI"]];
-const LOGS=["发现新录像，开始整理…","本机转写完成，找到 6 个精彩片段","你挑了 3 条，开始剪辑","ChatCut 剪辑完成：3 条竖屏成片","你看过了：通过","每个平台各写一版标题和文案","按你的参考风格出了 3 张封面","你选了封面，授权发布","<b>【完成】</b>已排好定时：明天 10:00 / 12:00"];
+const STEPS=[
+  ["整理录像","AI","原片已归档，准备转写"],
+  ["转写与选片","AI","本机转写完成，找到 6 个候选片段"],
+  ["挑片段","你","选中 3 条，其中一条单独指定成片风格"],
+  ["创作成片","AI","按选中的风格精剪，保留本版标准"],
+  ["看成片","你","核对画面和字幕，3 条通过"],
+  ["撰写文案","AI","为不同平台准备标题和简介"],
+  ["制作封面","AI","按封面风格准备 3 张候选图"],
+  ["选封面","你","选定竖版，准备同款横版"],
+  ["确认发布","你","核对封面、文案、账号和定时时间"],
+  ["定时发布","AI","通过 ChatCut 逐条排期"],
+  ["数据复盘","AI","同步作品表现，比较播放和互动"],
+  ["偏好复盘","AI","<b>【完成】</b>整理出 2 条建议，等你确认"]
+];
 const ul=document.getElementById("dsteps");
-ul.innerHTML=STEPS.map(([e,t,w])=>`<li class="${w==="你"?"me":""}"><span class="n">${e}</span><span>${t}</span><span class="st">${w==="你"?"等你":"排队"}</span></li>`).join("");
+ul.innerHTML=STEPS.map(([t,w])=>`<li class="${w==="你"?"me":""}"><span class="n"></span><span>${t}</span><span class="st">${w==="你"?"你拍板":"排队"}</span></li>`).join("");
 const lis=[...ul.children],plats=[...document.querySelectorAll("#dplats span")],dfile=document.getElementById("dfile"),dsub=document.getElementById("dsub"),dlog=document.getElementById("dlog");
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
-function reset(){lis.forEach((l,i)=>{l.classList.remove("run","ok");l.querySelector(".st").textContent=STEPS[i][2]==="你"?"等你":"排队"});plats.forEach(p=>p.classList.remove("on"));dfile.classList.remove("in");dsub.textContent="等待放入收件箱…";dlog.innerHTML="&nbsp;"}
-function finish(){lis.forEach(l=>{l.classList.add("ok");l.querySelector(".st").textContent="✓ 完成"});plats.forEach(p=>p.classList.add("on"));dfile.classList.add("in");dsub.textContent="已处理 · 3 条成片";dlog.innerHTML=LOGS[LOGS.length-1]}
+function reset(){lis.forEach((l,i)=>{l.classList.remove("run","ok");l.querySelector(".st").textContent=STEPS[i][1]==="你"?"你拍板":"排队"});plats.forEach(p=>p.classList.remove("on"));dfile.classList.remove("in");dsub.textContent="等待导入录像…";dlog.innerHTML="&nbsp;"}
+function finish(){lis.forEach(l=>{l.classList.add("ok");l.querySelector(".st").textContent="✓ 完成"});plats.forEach(p=>p.classList.add("on"));dfile.classList.add("in");dsub.textContent="已处理 · 3 条成片";dlog.innerHTML=STEPS[STEPS.length-1][2]}
 function run(){
   if(reduce){finish();return}
   reset();let i=-1;
-  setTimeout(()=>{dfile.classList.add("in");dsub.textContent="已放入收件箱 · 2:03:41"},500);
+  setTimeout(()=>{dfile.classList.add("in");dsub.textContent="已导入 · 2:03:41"},500);
   const tick=()=>{
-    if(i>=0){lis[i].classList.remove("run");lis[i].classList.add("ok");lis[i].querySelector(".st").textContent=STEPS[i][2]==="你"?"✓ 已拍板":"✓ 完成"}
+    if(i>=0){lis[i].classList.remove("run");lis[i].classList.add("ok");lis[i].querySelector(".st").textContent=STEPS[i][1]==="你"?"✓ 已拍板":"✓ 完成"}
     i++;
-    if(i<lis.length){lis[i].classList.add("run");lis[i].querySelector(".st").textContent=STEPS[i][2]==="你"?"你拍板中":"进行中…";dlog.innerHTML=LOGS[i];setTimeout(tick,i===lis.length-1?1100:1250)}
+    if(i<lis.length){lis[i].classList.add("run");lis[i].querySelector(".st").textContent=STEPS[i][1]==="你"?"等你确认":"进行中…";dlog.innerHTML=STEPS[i][2];setTimeout(tick,i===lis.length-1?1100:1250)}
     else{dsub.textContent="已处理 · 3 条成片";plats.forEach((p,k)=>setTimeout(()=>{p.classList.add("on");p.textContent=p.textContent.replace(/ ✓$/,"")+" ✓"},k*220));setTimeout(()=>{plats.forEach(p=>p.textContent=p.textContent.replace(/ ✓$/,""));run()},5200)}
   };
   setTimeout(tick,1300);
@@ -891,7 +1053,7 @@ function run(){
 run();
 
 /* ===== 通用:光标 ===== */
-const reduceMo=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduceMo=reduce;
 function pointAt(box,cur,target){
   if(!target)return;
   const r=target.getBoundingClientRect(),b=box.getBoundingClientRect();
@@ -914,7 +1076,7 @@ function scene(el,plan,once){
 scene(document.querySelector(".scE"),[[300,c=>c.S(1)]],true);
 
 /* ===== 怎么跑:模拟工作台 ===== */
-const RAIL=[["📥","收件","ai"],["🗂","整理","ai"],["🎧","速记复盘","ai"],["👆","挑片段","me"],["✂️","剪辑","ai"],["👀","看成片","me"],["✍️","写文案","ai"],["🎨","做封面","ai"],["🖼️","选封面","me"],["✅","确认发布","me"],["⏰","定时发布","ai"],["📊","数据复盘","ai"]];
+const RAIL=[["📥","导入录像","ai"],["🗂","整理录像","ai"],["🎧","转写与选片","ai"],["👆","挑片段","me"],["✂️","创作成片","ai"],["👀","看成片","me"],["✍️","写文案","ai"],["🎨","做封面","ai"],["🖼️","选封面","me"],["✅","确认发布","me"],["⏰","定时发布","ai"],["📊","数据复盘","ai"]];
 const CANDS=[["90% 的人用 AI，第一句就问错了","00:12:20","1分52秒","★★★★★"],["一个好提示词，顶你十个助理","00:31:55","2分10秒","★★★★"],["新手最容易踩的 3 个坑","00:52:47","1分28秒","★★★★★"],["我一天剪 10 条视频的秘密","01:05:30","2分45秒","★★★"],["别再让 AI 给你写废话了","01:26:40","1分05秒","★★★★"],["AI 做 PPT，最强的不是排版","01:39:05","1分40秒","★★★"]];
 const TS=[["00:02:11","大家好，今天这节课我们聊 AI 工具……",0],["00:12:20","90% 的人用 AI，第一句话就问错了",1],["00:18:41","你把它当搜索引擎，它就只能给你搜索结果",0],["00:25:10","这里插一句，下周的课改到周四……",0],["00:31:55","一个好的提示词，能顶你十个助理",1],["00:40:02","（课间休息）",0],["00:52:47","新手最容易踩的 3 个坑，第一个是……",1],["01:05:30","我现在一天能剪 10 条视频，靠的是……",1],["01:17:12","有同学问免费版够不够用……",0],["01:26:40","别再让 AI 给你写废话了",1],["01:39:05","做 PPT，AI 最强的不是排版",1],["01:52:18","好，今天就到这里，下课",0]];
 const phone=(t,s)=>`<div class="phone"><div class="pt">${t}</div><div class="blob"></div><div class="sb">${s}</div><div class="pb"><i></i></div></div>`;
@@ -923,13 +1085,13 @@ const PLATS=[["抖音","明天 10:00"],["视频号","明天 10:00"],["小红书"
 const capbox=(tag,title,body,extra="")=>`<div class="capc"><span class="ctag">${tag}</span><h4>${title}</h4><p>${body}</p>${extra}</div>`;
 const CAP_ITER=capbox("🔁 自我迭代","没选的，它也记着","你勾了哪几条、跳过了哪几条、写过什么备注，都会记成你的偏好。同一个意见出现几次，它就提议写进标准。",`<div class="mx"><div class="r"><span>开头太慢</span><em>×3</em></div><div class="r"><span>标题里有具体数字</span><em>×5</em></div><div class="nw">→ 建议：前 3 秒必须抛出问题</div></div>`);
 const CAP_ITER_AI=capbox("🔁 自我迭代","它按你的口味替你挑","AI 代审挑片段时，用的就是你以前每次选择、每条备注攒下来的偏好。",`<div class="mx"><div class="r"><span>开头太慢的不要</span><em>×3</em></div><div class="r"><span>标题里有具体数字</span><em>×5</em></div></div>`);
-const CAP_LEARN=capbox("🧠 学习能力","照着你喜欢的风格做","你放进「参考/封面」的图，它先总结成一份风格档案，你确认后，每张新封面都照这个来。",`<div class="refs3">${cover("","月入<em>3 万</em>")}${cover("cube","别再<em>瞎学</em>")}${cover("ring","<em>一招</em>搞定")}</div><div class="chips"><span class="chip">深色底</span><span class="chip">金色重点词</span><span class="chip">超粗大字</span><span class="chip">3D 图形</span></div>`);
-const CAP_AUTO=capbox("⚙️ 全自动","从头到尾，你只点了 4 下","12 步里有 8 步是 AI 自己接力完成的：转写、剪辑、写文案、做封面、去各平台排定时……打开 AI 代审，这 4 下也能交给它。");
-const CAP_AUTO_AI=capbox("⚙️ 全自动","这一次，你一下都没点","AI 代审打开后，挑片段、看成片、选封面、授权发布也由 AI 按你的标准完成。整条流水线真正无人值守。");
-const CAP_DATA=capbox("📈 数据优化","发出去不算完","第 1、3 条都用了提问式开头，播放和完播都明显更高。建议在选题标准里加一条：",`<div class="mx"><div class="nw">开头优先用提问式钩子</div></div><div class="cb"><span class="no">先不改</span><span class="yes">同意</span></div><div class="done">✓ 标准已更新，下一条就照这个来</div>`);
+const CAP_LEARN=capbox("🧠 学习能力","照着你喜欢的风格做","在「风格选择」里拖入参考图，Codex 把构图、用色和标题层次写成一份标准。你可以设成默认，也可以只给这条片子用。",`<div class="refs3">${cover("","月入<em>3 万</em>")}${cover("cube","别再<em>瞎学</em>")}${cover("ring","<em>一招</em>搞定")}</div><div class="chips"><span class="chip">深色底</span><span class="chip">金色重点词</span><span class="chip">超粗大字</span><span class="chip">3D 图形</span></div>`);
+const CAP_AUTO=capbox("四个人审环节","你来决定哪条可以发","挑片段、看成片、选封面、确认发布。每一关都能分别开启 AI 代审。排期前，工作台会从 ChatCut 读取已连接的发布账号。");
+const CAP_AUTO_AI=capbox("代审示例","按你启用的关卡推进","这个示例开启了四个代审开关。需要登录、遇到风险或修改标准时，仍由你确认。");
+const CAP_DATA=capbox("作品数据","下一条试试换个开头","ChatCut 同步作品数据后，你可以让 T3 Code 分析汇总指标。这里是一条示例建议。",`<div class="mx"><div class="nw">下一条用提问开场，比较前几秒的留存。</div></div><div class="cb"><span class="no">稍后再看</span><span class="yes">查看建议</span></div><div class="done">可在「流程与标准」中决定如何调整</div>`);
 const SIM=[
- {say:"发现新录像，放进了收件箱",h:`<div class="drop"><div class="fz" id="fz">📁 收件箱</div><div class="fly" id="fly">🎬 直播课-AI工具.mp4<small>2:03:41 · 3.8 GB</small></div></div>`,
-  a:[[700,s=>s.q("#fly").classList.add("in")],[1500,s=>{const f=s.q("#fz");f.classList.add("got");f.innerHTML="📁 收件箱<br>1 条新录像 ✓"}]],d:3000},
+ {say:"在工作台左上角导入一场直播录像",h:`<div class="drop"><div class="fz" id="fz">📁 导入录像</div><div class="fly" id="fly">🎬 直播课-AI工具.mp4<small>2:03:41 · 3.8 GB</small></div></div>`,
+  a:[[700,s=>s.q("#fly").classList.add("in")],[1500,s=>{const f=s.q("#fz");f.classList.add("got");f.innerHTML="📁 已导入<br>1 条新录像 ✓"}]],d:3000},
  {say:"整理：认出时长和画质，编好号，原片归档（不删不改）",h:`<dl class="kv"><dt>素材编号</dt><dd>直-1116</dd><dt>时长</dt><dd>2 小时 03 分</dd><dt>画面</dt><dd>1920×1080 横屏</dd><dt>来源</dt><dd>直播</dd><dt>原片</dt><dd class="okc">已归档 ✓</dd></dl>`,
   a:[[0,s=>s.qa(".kv>*").forEach((x,i)=>x.style.animationDelay=(Math.floor(i/2)*.25)+"s")]],d:3000},
  {say:"在你电脑上转写，读完写复盘，挑出 6 个候选片段",h:`<div class="ts"><div class="in">${TS.map(([t,x,h])=>`<p class="${h?"hl":""}"><span>${t}</span>${x}</p>`).join("")}</div><div class="cnt" id="cnt">✓ 转写完成 · 复盘写好了 · 找到 6 个候选片段</div></div>`,
@@ -937,8 +1099,8 @@ const SIM=[
  {say:"等你拍板：6 个候选里，挑出要剪的",aiSay:"AI 代审：按你的选题标准，挑了最好的 3 条",h:`<div class="cl">${CANDS.map(([t,a,b,st])=>`<div class="ci"><span class="bx"></span><span>${t}</span><span class="tm">${a} · ${b}</span><span class="st">${st}</span></div>`).join("")}<div class="go">去剪这 3 条</div></div>`,
   a:[[500,s=>s.point(".ci:nth-child(1) .bx")],[1100,s=>s.tap(".ci:nth-child(1)","on")],[1500,s=>s.point(".ci:nth-child(3) .bx")],[2100,s=>s.tap(".ci:nth-child(3)","on")],[2500,s=>s.point(".ci:nth-child(5) .bx")],[3100,s=>s.tap(".ci:nth-child(5)","on")],[3600,s=>s.point(".go")],[4200,s=>s.tap(".go","tapped")]],d:8600,cap:{t:4700,tAi:2500,h:CAP_ITER,hAi:CAP_ITER_AI},
   ai:[[600,s=>s.q(".ci:nth-child(1)").classList.add("on")],[1000,s=>s.q(".ci:nth-child(3)").classList.add("on")],[1400,s=>s.q(".ci:nth-child(5)").classList.add("on")],[2100,s=>s.q(".go").classList.add("tapped")]],dAi:6400},
- {say:"用 ChatCut 剪辑：竖屏、去掉废话和停顿、加字幕和标题栏",h:`<div class="ph3"><div class="item">${phone("第一句就问错了","90% 的人都这样用")}第 1 条 · 1分52秒</div><div class="item">${phone("新手 3 个坑","第一个坑是……")}第 2 条 · 1分28秒</div><div class="item">${phone("别让 AI 写废话","换个问法就行")}第 3 条 · 1分05秒</div></div>`,d:4000},
- {say:"等你看成片：好在哪、哪里不好分开写，满意就通过，不满意就打回",aiSay:"AI 代审：按剪辑标准逐条检查，3 条都合格",h:`<div class="revw">${phone("第一句就问错了",'<span>90% 的人用 AI</span><span>第一句话就问错了</span><span>你是不是也这样？</span>')}<div class="rbox"><div class="meta">第 1 / 3 条<br><b>90% 的人用 AI，第一句就问错了</b><br>1分52秒 · 竖屏 · 有字幕</div><div class="rbtn pass">✓ 通过</div><div class="rbtn">✗ 打回，写原因</div></div></div>`,
+ {say:"按单片风格剪辑，未指定的片子跟随项目默认",h:`<div class="ph3"><div class="item">${phone("第一句就问错了","90% 的人都这样用")}第 1 条 · 1分52秒</div><div class="item">${phone("新手 3 个坑","第一个坑是……")}第 2 条 · 1分28秒</div><div class="item">${phone("别让 AI 写废话","换个问法就行")}第 3 条 · 1分05秒</div></div>`,d:4000},
+ {say:"对照本版成片标准看片，需要重剪时填上原因",aiSay:"AI 代审按开剪时保存的成片标准逐条检查",h:`<div class="revw">${phone("第一句就问错了",'<span>90% 的人用 AI</span><span>第一句话就问错了</span><span>你是不是也这样？</span>')}<div class="rbox"><div class="meta">第 1 / 3 条<br><b>90% 的人用 AI，第一句就问错了</b><br>1分52秒 · 本版标准 · 标准版</div><div class="rbtn pass">✓ 通过</div><div class="rbtn">✗ 打回，写原因</div></div></div>`,
   a:[[1500,s=>s.point(".rbtn.pass")],[2200,s=>s.tap(".rbtn.pass","tapped")],[2700,s=>{s.q(".meta").innerHTML="3 / 3 条都看完了<br><b>全部通过 ✓</b><br>打回的会带着原因重剪"}]],d:3800,
   ai:[[1400,s=>s.q(".rbtn.pass").classList.add("tapped")],[1900,s=>{s.q(".meta").innerHTML="3 / 3 条检查完<br><b>全部合格 ✓</b><br>时长、字幕、开头都达标"}]],dAi:3000},
  {say:"写文案：每个平台按自己的调性各写一版",h:`<div class="cp"><div class="cc"><b>抖音</b><div class="t">90% 的人用 AI，第一句就问错了</div><div class="d">#AI工具 #提示词 #效率</div></div><div class="cc"><b>视频号</b><div class="t">用 AI 之前，先改掉这个习惯</div><div class="d">第一句话，决定了 AI 给你的答案质量。</div></div><div class="cc"><b>小红书</b><div class="t">AI 新手必看｜第一句话决定一切 ✨</div><div class="d">#AI #打工人必备 #干货</div></div><div class="cc"><b>B站</b><div class="t">【AI 入门】为什么你的 AI 总是答非所问？</div><div class="d">分区：知识 · 科技</div></div></div>`,d:3800},
@@ -950,12 +1112,12 @@ const SIM=[
  {say:"等你授权：确认平台和时间，它只会设成定时发布",aiSay:"AI 代审：平台和时间都核对无误，授权定时",h:`<div class="pubc"><h4>第 1 条 · 第一句就问错了</h4>${PLATS.map(([p,t])=>`<div class="prow"><span class="bx"></span><span>${p}</span><span class="tm">${t}</span></div>`).join("")}<div class="nt">另外 2 条自动排在后两天 · 只定时，绝不立即发</div><div class="go">授权定时发布</div></div>`,
   a:[[1300,s=>s.point(".pubc .go")],[2000,s=>s.tap(".pubc .go","tapped")]],d:3000,
   ai:[[1200,s=>s.q(".pubc .go").classList.add("tapped")]],dAi:2300},
- {say:"去各平台后台设好定时，再逐个核对是不是真的排上了",h:`<div class="sched">${PLATS.map(([p,t])=>`<div class="srow"><span>${p}</span><span class="stt">设置中…</span></div>`).join("")}<div class="nt">登录和扫码由你自己来，它不碰账号密码</div></div>`,
+ {say:"通过 ChatCut 逐条定时提交，回到发布排期核对结果",h:`<div class="sched">${PLATS.map(([p,t])=>`<div class="srow"><span>${p}</span><span class="stt">设置中…</span></div>`).join("")}<div class="nt">登录和扫码由你自己来，它不碰账号密码</div></div>`,
   a:PLATS.map(([p,t],i)=>[700+i*550,s=>{const r=s.qa(".srow")[i];r.classList.add("ok");r.querySelector(".stt").textContent=`已定时 ✓ ${t}`}]),d:7600,cap:{t:3300,h:CAP_AUTO,hAi:CAP_AUTO_AI}},
- {say:"发布后 24 小时、72 小时、7 天回收数据，提出改进建议",h:`<div class="dat one"><div class="chart">3 条视频的播放量（示例数据）<div class="cb2"><div class="grp"><i style="--h:30%"></i><i style="--h:62%"></i><i style="--h:92%"></i></div><div class="grp"><i style="--h:14%"></i><i style="--h:22%"></i><i style="--h:28%"></i></div><div class="grp"><i style="--h:24%"></i><i style="--h:48%"></i><i style="--h:70%"></i></div></div><div class="lb"><span>第 1 条</span><span>第 2 条</span><span>第 3 条</span></div><div class="lg"><span><i style="background:#5a4a1c"></i>24 小时</span><span><i style="background:#a07a24"></i>72 小时</span><span><i style="background:var(--gold)"></i>7 天</span></div></div></div></div>`,cap:{t:1600,h:CAP_DATA},a:[[3800,s=>s.point(".capc .yes")],[4500,s=>{s.tap(".capc .yes","tapped");s.c(".capc").classList.add("ok")}]],d:8200}
+ {say:"在「作品数据」里看发布后 24 小时、72 小时和 7 天的表现",h:`<div class="dat one"><div class="chart">3 条视频的播放量（示例数据）<div class="cb2"><div class="grp"><i style="--h:30%"></i><i style="--h:62%"></i><i style="--h:92%"></i></div><div class="grp"><i style="--h:14%"></i><i style="--h:22%"></i><i style="--h:28%"></i></div><div class="grp"><i style="--h:24%"></i><i style="--h:48%"></i><i style="--h:70%"></i></div></div><div class="lb"><span>第 1 条</span><span>第 2 条</span><span>第 3 条</span></div><div class="lg"><span><i style="background:#5a4a1c"></i>24 小时</span><span><i style="background:#a07a24"></i>72 小时</span><span><i style="background:var(--gold)"></i>7 天</span></div></div></div></div>`,cap:{t:1600,h:CAP_DATA},a:[[3800,s=>s.point(".capc .yes")],[4500,s=>{s.tap(".capc .yes","tapped");s.c(".capc").classList.add("ok")}]],d:8200}
 ];
 const rail=document.getElementById("rail"),stage=document.getElementById("stage"),scr=document.getElementById("screen"),sayEl=document.getElementById("say"),sayt=document.getElementById("sayt"),simcur=document.getElementById("simcur"),prog=document.getElementById("sprog"),pp=document.getElementById("pp"),tg=document.getElementById("tg");
-rail.innerHTML=RAIL.map(([e,n,w],i)=>`<div class="rc ${w}" data-i="${i}"><span class="e">${e}</span><span class="n">${n}</span><span class="w">${w==="me"?"你拍板":"AI"}</span></div>`).join("");
+rail.innerHTML=RAIL.map(([e,n,w],i)=>`<button type="button" class="rc ${w}" data-i="${i}"><span class="e" aria-hidden="true">${e}</span><span class="n">${n}</span><span class="w">${w==="me"?"你拍板":"AI"}</span></button>`).join("");
 const rcs=[...rail.children];
 let idx=0,playing=false,userPaused=false,aiOn=false,timers=[];
 const T=(f,ms)=>timers.push(setTimeout(f,ms));
@@ -964,8 +1126,8 @@ const capw=document.getElementById("capw");
 const S={q:sel=>scr.querySelector(sel),qa:sel=>[...scr.querySelectorAll(sel)],c:sel=>capw.querySelector(sel),point:sel=>pointAt(stage,simcur,stage.querySelector(sel)),tap:(sel,cls)=>{const t=stage.querySelector(sel);t&&t.classList.add(cls);tapCur(simcur)}};
 function show(i){
   clearT();idx=i;const s=SIM[i],me=RAIL[i][2]==="me",byAI=me&&aiOn;
-  rcs.forEach((r,k)=>{r.classList.toggle("done",k<i);r.classList.toggle("cur",k===i);r.classList.toggle("aion",aiOn)});
-  const r=rcs[i];rail.scrollTo({left:r.offsetLeft-rail.clientWidth/2+r.clientWidth/2,behavior:"smooth"});
+  rcs.forEach((r,k)=>{r.classList.toggle("done",k<i);r.classList.toggle("cur",k===i);r.setAttribute("aria-pressed",k===i);r.classList.toggle("aion",aiOn)});
+  const r=rcs[i];rail.scrollTo({left:r.offsetLeft-rail.clientWidth/2+r.clientWidth/2,behavior:reduceMo?"instant":"smooth"});
   stage.classList.toggle("aimode",byAI);
   sayEl.classList.toggle("me",me&&!byAI);
   sayEl.querySelector(".who").textContent=me?(byAI?"AI 代审":"等你"):"AI";
@@ -984,10 +1146,10 @@ function show(i){
 function setPlay(p){playing=p;pp.textContent=p?"⏸ 暂停":"▶ 继续";if(p)show(idx);else{clearT();simcur.classList.remove("show")}}
 pp.addEventListener("click",()=>{userPaused=playing;setPlay(!playing)});
 document.getElementById("rp").addEventListener("click",()=>{userPaused=false;idx=0;setPlay(true)});
-rcs.forEach(r=>r.addEventListener("click",()=>{idx=+r.dataset.i;userPaused=false;setPlay(true)}));
-function flip(){aiOn=!aiOn;tg.classList.toggle("on",aiOn);tg.setAttribute("aria-checked",aiOn);rcs.forEach(r=>{if(r.classList.contains("me")){r.classList.toggle("aion",aiOn);r.querySelector(".w").textContent=aiOn?"AI 代审":"你拍板"}});if(playing)show(idx)}
+rcs.forEach(r=>r.addEventListener("click",()=>{idx=+r.dataset.i;if(reduceMo||userPaused){setPlay(false);show(idx)}else setPlay(true)}));
+function flip(){aiOn=!aiOn;tg.classList.toggle("on",aiOn);tg.setAttribute("aria-checked",aiOn);rcs.forEach(r=>{if(r.classList.contains("me")){r.classList.toggle("aion",aiOn);r.querySelector(".w").textContent=aiOn?"AI 代审":"你拍板"}});show(idx)}
 tg.addEventListener("click",flip);tg.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();flip()}});
-if(reduceMo){show(SIM.length-1)}else{
+if(reduceMo){show(0);setPlay(false)}else{
   show(0);
   new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!playing&&!userPaused)setPlay(true);else if(!e.isIntersecting&&playing)setPlay(false)}),{threshold:.3}).observe(document.getElementById("sim"));
 }

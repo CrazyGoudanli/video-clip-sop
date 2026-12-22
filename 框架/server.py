@@ -441,6 +441,8 @@ def state():
         src, err = preview_file(k)
         start = secs(k["起始"])
         k["预览"] = {"文件": src, "起": start, "止": secs(k["结束"]), "错误": err}
+        if k["状态"] in ("剪辑中", "已剪辑", "需人工"):
+            k["本版成片标准"] = db.saved_edit_standard(c, k["clip_id"])
         k["成片"] = rel(k.get("成片文件"))
         k["成片版本"] = clip_videos(k.get("本地文件夹"), k["成片"])
         if k["成片"]:
@@ -486,14 +488,16 @@ def state():
         groups[dim] = rows(c, f"select coalesce({dim},'未标注') 分组, count(*) 条数, round(avg(播放)) 平均播放, "
                               f"round(avg(完播率),4) 平均完播率, round(avg(涨粉),1) 平均涨粉 from v_performance "
                               f"where 时间档 in ('72h','7d') group by 1 order by 平均播放 desc")
+    styles = db.style_library(c)
+    work_styles = db.work_styles(c)
     pref = prefs(c)
     busy = stuck_marks(c, sources, clips, pubs)
     c.close()
-    return {"文件夹": folder_info(), "项目路径": str(ROOT), "数据库路径": rel(str(db.DB)), "试用暂停发布": bool(os.environ.get("SOP_PREVIEW_NO_PUBLISH")), "待办": todo, "素材": sources, "切片": clips, "发布": pubs, "最近操作": events, "分组": groups,
-            "收件": inbox_files(), "偏好": pref, "环境提醒": db.CFG.get("环境提醒") or "", "AI在做": sorted(busy),
+    return {"风格库": styles, "单片风格": work_styles, "文件夹": folder_info(), "项目路径": str(ROOT), "数据库路径": rel(str(db.DB)), "试用暂停发布": bool(os.environ.get("SOP_PREVIEW_NO_PUBLISH")), "待办": todo, "素材": sources, "切片": clips, "发布": pubs, "最近操作": events, "分组": groups,
+            "收件": inbox_files(), "偏好": pref, "标准": standards_data(), "环境提醒": db.CFG.get("环境提醒") or "", "AI在做": sorted(busy),
             "配置": {k: db.CFG.get(k) for k in (
-                "发布平台", "发布平台模式", "动效包装", "发布账号", "发布浏览器", "成片时长", "驱动AI", "剪辑工具", "自动执行", "封面图形风格", "发布排期", "AI代审", "重剪上限",
-                "Claude模型", "Cursor模型", "Codex模型", "Pi模型")},
+                "发布平台", "发布平台模式", "动效包装", "发布账号", "发布浏览器", "成片时长", "驱动AI", "剪辑工具", "自动执行", "封面图形风格", "封面风格", "贴片风格", "默认来源", "来源类型", "发布排期", "AI代审", "重剪上限",
+                "Claude模型", "Cursor模型", "Codex模型", "Agy模型", "Copilot模型", "Grok模型", "Pi模型")},
             "可选设置": settings_options(), "动效选项": motion_options(), "自动处理": auto_status()}
 
 
@@ -742,16 +746,64 @@ def paste_clipboard_video(a):
     return True, f"已从剪贴板导入：{', '.join(added)}"
 
 
-def run_db(*args):
-    r = subprocess.run([sys.executable, "-I", str(DBPY), *args], cwd=ROOT, capture_output=True, text=True, timeout=60)
+def run_db(*args, input_text=None):
+    r = subprocess.run([sys.executable, "-I", str(DBPY), *args], cwd=ROOT, capture_output=True, text=True,
+                       input=input_text, timeout=60)
     out = (r.stdout + r.stderr).strip()
     return r.returncode == 0, out
 
 
+def style_request(op, kind, sid, name=""):
+    if not isinstance(kind, str) or kind not in db.STYLE_KINDS or not isinstance(sid, str) or not re.fullmatch("[a-z0-9]{1,24}", sid):
+        return False, "无效的风格选项。"
+    ok, msg = run_db("style", op, kind, sid, "--name=" + name)
+    if not ok or op == "select":
+        return ok, msg
+    # 上传结束就返回，学习结果由 sop.py 记录，离开工作台不影响正在运行的任务。
+    try:
+        worker = subprocess.Popen([sys.executable, "-I", str(DBPY), "style", "learn", kind, sid], cwd=ROOT,
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                  start_new_session=True)
+        threading.Thread(target=worker.wait, daemon=True).start()
+    except OSError:
+        return True, "参考已保存，学习未启动。请稍后在风格库重试。"
+    return True, "已开始学习"
+
+
 def action(a):
     kind, oid = a.get("动作"), a.get("id", "")
+    if kind == "保存单片风格":
+        choices = a.get("设置")
+        if not isinstance(oid, str) or not oid.startswith(("clip:", "video:", "source:")) or len(oid) > 200:
+            return False, "请选择一条录像或切片。"
+        if not isinstance(choices, dict) or len(json.dumps(choices)) > 1024:
+            return False, "风格设置无效。"
+        return run_db("work-style", oid, json.dumps(choices, ensure_ascii=False))
+    if kind in ("新建风格", "保存风格", "删除风格"):
+        category = a.get("类别")
+        op = {"新建风格": "create", "保存风格": "save", "删除风格": "delete"}[kind]
+        if op == "create":
+            oid = secrets.token_hex(12)
+        if not isinstance(category, str) or category not in db.STYLE_KINDS or not isinstance(oid, str) or not re.fullmatch("[a-z0-9]{1,24}", oid):
+            return False, "无效的风格选项。"
+        payload = {k: a.get(k, "") for k in ("title", "guide", "sample", "revision", "replacement")}
+        if not all(isinstance(v, str) for v in payload.values()):
+            return False, "风格内容无效。"
+        return run_db("style", op, category, oid, input_text=json.dumps(payload, ensure_ascii=False))
+    if kind in ("选择风格", "重试学习"):
+        return style_request("select" if kind == "选择风格" else "retry", a.get("类别"), oid)
     if kind == "打开":
         return open_path(a)
+    if kind == "打开编辑器":
+        return open_editor(a)
+    if kind == "保存标准":
+        return save_standard_doc(a)
+    if kind == "保存流程参数":
+        return save_flow_config(a)
+    if kind in ("读取作品数据", "同步ChatCut作品", "总结作品数据", "同步数据"):
+        return insights_action(kind, a.get("后台") is True)
+    if kind == "接入ChatCut":
+        return connect_chatcut_cli(a)
     if kind == "打开平台":
         return open_platform(a)
     if kind == "设置":
@@ -761,7 +813,7 @@ def action(a):
     if kind == "保存账号":
         return save_account(a)
     if kind == "终止任务":
-        return False, "试合并版本未启用强制中止"
+        return terminate_running_task()
     if kind == "代审":
         return set_gate(a)
     if kind == "自动处理":
@@ -1394,34 +1446,442 @@ def upload_ref(a):
     return True, msg
 
 
-# 左下角设置:驱动 AI / 剪辑工具;模型按当前驱动另表(DRIVER_MODELS)
+# ---------------- 标准可视化解析、在线快改与数据同步 ----------------
+STANDARDS_META = [
+    ("标准/创作标准.md", "创作标准", "选题 / 成片 / 文案 / 封面验收标准", "核心标准", True, ["1-复盘选片", "挑选", "2-剪辑", "看片", "4-文案", "5-封面", "选封面"]),
+    ("标准/平台与复盘标准.md", "平台与复盘标准", "5 大平台规则 / 定时排期 / 复盘与标准迭代规则", "分发与复盘", True, ["确认发布", "6-发布", "7-数据复盘", "8-偏好复盘"]),
+    ("标准/学习/我的偏好.md", "我的偏好", "你的手写长期偏好 + 最近拍板自动沉淀", "口味档案", True, ["挑选", "看片", "选封面", "确认发布", "8-偏好复盘"]),
+    ("标准/学习/封面风格.md", "封面风格", "大字排版层次、配色与构图视觉档案", "视觉档案", True, ["5-封面", "选封面"]),
+    ("AGENTS.md", "SOP 流程总手册", "9 大环节执行要点与 7 条最高安全红线（只读参考，可在编辑器打开）", "系统协议", False, ["0-整理", "1-复盘选片", "2-剪辑", "4-文案", "5-封面", "6-发布", "7-数据复盘", "8-偏好复盘"]),
+]
+
+
+def _parse_md_sections(text: str, rel_path: str) -> list[dict]:
+    """将标准 Markdown 按顶层板块拆解为可视化章节卡片（保留精确行号范围，支持按章节单独快改写回）。"""
+    lines = text.splitlines()
+    if not lines:
+        return []
+    # 创作标准与平台标准以顶层 '## XXX标准' 或 '---' 后的首个 '## ' 划分大板块；其余按 '## ' 划分
+    major_titles = ("选题标准", "成片标准", "文案标准", "封面标准", "平台规则", "复盘标准", "标准修改规则")
+    starts: list[tuple[int, str]] = []
+    for idx, ln in enumerate(lines):
+        s = ln.strip()
+        if s.startswith("## "):
+            h = s[3:].strip()
+            is_major = any(h.startswith(t) for t in major_titles)
+            prev_nonempty = ""
+            for j in range(idx - 1, -1, -1):
+                if lines[j].strip():
+                    prev_nonempty = lines[j].strip()
+                    break
+            if rel_path in ("标准/创作标准.md", "标准/平台与复盘标准.md"):
+                if is_major or prev_nonempty == "---" or not starts:
+                    starts.append((idx, h))
+            else:
+                starts.append((idx, h))
+    if not starts:
+        h0 = lines[0].lstrip("#").strip() if lines[0].startswith("#") else Path(rel_path).stem
+        starts = [(0, h0)]
+
+    sections = []
+    for i, (st_idx, title) in enumerate(starts):
+        end_idx = starts[i + 1][0] if i + 1 < len(starts) else len(lines)
+        # 若下一节前紧邻分隔线 '---'，把分隔线留给间隔，不混入上一节正文末尾
+        trim_end = end_idx
+        while trim_end > st_idx + 1 and lines[trim_end - 1].strip() in ("", "---"):
+            if lines[trim_end - 1].strip() == "---":
+                trim_end -= 1
+                break
+            trim_end -= 1
+        chunk_lines = lines[st_idx:end_idx]
+        body = "\n".join(lines[st_idx:trim_end]).strip()
+        ver_m = re.search(r"版本[\s:：]*(v[\d.]+)", body, re.I)
+        bullets = sum(1 for l in chunk_lines if re.match(r"^\s*(?:[-*]|\d+\.)\s+", l))
+        checks = sum(1 for l in chunk_lines if re.match(r"^\s*-\s*\[[ xX]\]\s+", l))
+        tables = sum(1 for l in chunk_lines if re.match(r"^\s*\|[\s\-:|]+\|\s*$", l))
+        subs = [l.strip()[4:].split("<!--", 1)[0].strip() for l in chunk_lines if l.strip().startswith("### ")][:8]
+        sections.append({
+            "索引": i,
+            "标题": title,
+            "版本": ver_m.group(1) if ver_m else "",
+            "起始行": st_idx + 1,
+            "结束行": end_idx,
+            "子标题": subs,
+            "条数": bullets,
+            "检查项": checks,
+            "表格数": tables,
+            "内容": body,
+        })
+    return sections
+
+
+def standards_data() -> list[dict]:
+    out = []
+    for rel_p, title, sub, badge, editable, stages in STANDARDS_META:
+        p = ROOT / rel_p
+        exists = p.is_file()
+        txt = p.read_text(encoding="utf-8", errors="ignore") if exists else ""
+        st = p.stat() if exists else None
+        out.append({
+            "路径": rel_p,
+            "绝对路径": str(p),
+            "标题": title,
+            "说明": sub,
+            "分类": badge,
+            "可编辑": editable,
+            "关联环节": stages,
+            "存在": exists,
+            "更新时间": datetime.fromtimestamp(st.st_mtime, db.TZ).strftime("%m-%d %H:%M") if st else "",
+            "字数": len(txt),
+            "行数": len(txt.splitlines()),
+            "原文": txt,
+            "章节": _parse_md_sections(txt, rel_p) if exists else [],
+        })
+    return out
+
+
+def open_editor(a):
+    """在系统默认编辑器打开标准源文件，或在访达中定位。"""
+    rel_p = str(a.get("路径") or "").strip()
+    allowed = {x[0] for x in STANDARDS_META} | {"配置.json"}
+    if rel_p not in allowed:
+        return False, "只能打开标准、配置或操作手册源文件"
+    full = (ROOT / rel_p).resolve()
+    if not full.exists():
+        return False, f"找不到文件：{rel_p}"
+    mode = str(a.get("方式") or "editor")
+    if mode == "finder":
+        subprocess.run(["open", "-R", str(full)])
+        return True, f"已在访达定位：{rel_p}"
+    subprocess.run(["open", str(full)])
+    return True, f"已用系统默认编辑器打开：{rel_p}"
+
+
+def save_standard_doc(a):
+    """工作台在线保存标准文件（支持整份保存或单章节替换写回，自动校验工具名解耦红线并记入 events）。"""
+    rel_p = str(a.get("路径") or "").strip()
+    allowed = {x[0]: x for x in STANDARDS_META if x[4]}
+    if rel_p not in allowed:
+        return False, "该文件不支持在线直接改写（仅允许编辑 标准/ 下的规范与学习档案）"
+    full = (ROOT / rel_p).resolve()
+    try:
+        full.relative_to(ROOT.resolve())
+    except ValueError:
+        return False, "路径越界"
+    new_txt = a.get("内容")
+    if not isinstance(new_txt, str) or not new_txt.strip():
+        return False, "标准内容不能为空"
+
+    # 若传了章节起始行/结束行，仅替换该章节区间，其余章节原封不动保留
+    sec_start = a.get("起始行")
+    sec_end = a.get("结束行")
+    sec_title = str(a.get("章节标题") or "").strip()
+    original = full.read_text(encoding="utf-8") if full.exists() else ""
+    if "原文" in a and a["原文"] != original:
+        return False, "源文件已在其他地方修改。请先复制你的改动，重新载入原文后再编辑。"
+    if sec_start is not None and sec_end is not None and full.is_file():
+        orig_lines = original.splitlines()
+        s_i = max(0, int(sec_start) - 1)
+        e_i = min(len(orig_lines), int(sec_end))
+        # 保留原区间末尾的分隔线 ---
+        while e_i > s_i and orig_lines[e_i - 1].strip() in ("", "---"):
+            e_i -= 1
+        merged = orig_lines[:s_i] + new_txt.rstrip().splitlines() + orig_lines[e_i:]
+        final_txt = "\n".join(merged) + ("\n" if original.endswith("\n") else "")
+    else:
+        final_txt = new_txt.replace("\r\n", "\n").rstrip() + "\n"
+
+    # 校验 A3 红线：标准/创作标准.md 与 标准/平台与复盘标准.md 不写具体软件/工具名
+    if rel_p in ("标准/创作标准.md", "标准/平台与复盘标准.md"):
+        leaks = sorted(set(db.TOOL_LEAK_RE.findall(final_txt)))
+        if leaks:
+            return False, f"保存拦截：按项目「标准与工具解耦」原则，{rel_p} 中请勿写入具体工具名（检测到：{', '.join(leaks)}）。工具选择请在流程/引擎设置中配置。"
+
+    if rel_p == "标准/创作标准.md":
+        try:
+            db.edit_common(final_txt)
+        except ValueError as e:
+            return False, str(e)
+
+    full.parent.mkdir(parents=True, exist_ok=True)
+    old_len = len(original)
+    full.write_text(final_txt, encoding="utf-8")
+    c = db.conn()
+    note = f"工作台在线修改{('章节「' + sec_title + '」') if sec_title else '全文'}（{old_len}→{len(final_txt)} 字）"
+    db.log(c, "standard", rel_p, "修改标准", str(old_len), str(len(final_txt)), "人工", note)
+    c.commit()
+    c.close()
+    return True, f"已保存至源文件：{rel_p}" + (f"（{sec_title}）" if sec_title else "")
+
+
+def save_flow_config(a):
+    """在「盯与改」页面可视化修改核心流程参数（成片时长、重剪上限、定时排期、平台发布模式、默认来源）。"""
+    cfg_path = ROOT / "配置.json"
+    if not cfg_path.exists():
+        return False, "找不到 配置.json"
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    changed = []
+
+    if "成片时长" in a and isinstance(a["成片时长"], list) and len(a["成片时长"]) == 2:
+        try:
+            lo, hi = int(a["成片时长"][0]), int(a["成片时长"][1])
+            if lo < 10 or hi < lo or hi > 1800:
+                return False, "成片时长范围不合理（需满足 10s ≤ 最短 ≤ 最长 ≤ 1800s）"
+            if cfg.get("成片时长") != [lo, hi]:
+                cfg["成片时长"] = [lo, hi]
+                changed.append(f"成片时长={lo}–{hi}s")
+        except (TypeError, ValueError):
+            return False, "成片时长需为整数秒"
+
+    if "重剪上限" in a:
+        try:
+            mr = max(1, min(10, int(a["重剪上限"])))
+            if cfg.get("重剪上限") != mr:
+                cfg["重剪上限"] = mr
+                changed.append(f"重剪上限={mr}")
+        except (TypeError, ValueError):
+            pass
+
+    if "默认来源" in a and str(a["默认来源"]) in (cfg.get("来源类型") or ["课程", "直播", "访谈", "论坛"]):
+        ds = str(a["默认来源"])
+        if cfg.get("默认来源") != ds:
+            cfg["默认来源"] = ds
+            changed.append(f"默认来源={ds}")
+
+    if "发布排期" in a and isinstance(a["发布排期"], dict):
+        sp = dict(cfg.get("发布排期") or {})
+        inp = a["发布排期"]
+        if "时间点" in inp:
+            raw_pts = inp["时间点"] if isinstance(inp["时间点"], list) else re.split(r"[,，\s]+", str(inp["时间点"]))
+            pts = []
+            for x in raw_pts:
+                x = str(x).strip()
+                if not x:
+                    continue
+                if not re.fullmatch(r"(?:[01]?\d|2[0-3]):[0-5]\d", x):
+                    return False, f"排期时间点格式错误：{x}（应如 10:00、12:00、20:00）"
+                h, m = x.split(":")
+                pts.append(f"{int(h):02d}:{m}")
+            if not pts:
+                return False, "至少保留 1 个定时时间点"
+            sp["时间点"] = pts
+        for k_int, lo_b, hi_b in (("每天最多条数", 1, 10), ("最少提前小时", 1, 72), ("最多天数", 1, 30)):
+            if k_int in inp:
+                try:
+                    sp[k_int] = max(lo_b, min(hi_b, int(inp[k_int])))
+                except (TypeError, ValueError):
+                    pass
+        if cfg.get("发布排期") != sp:
+            cfg["发布排期"] = sp
+            changed.append("发布排期")
+
+    if "发布平台模式" in a and isinstance(a["发布平台模式"], dict):
+        pm = dict(cfg.get("发布平台模式") or {})
+        for pl, md in a["发布平台模式"].items():
+            if pl in db.ADMIN_URL and md in ("自动", "仅草稿", "跳过"):
+                pm[pl] = md
+        if cfg.get("发布平台模式") != pm:
+            cfg["发布平台模式"] = pm
+            changed.append("平台发布模式")
+
+    if not changed:
+        return True, "参数未变化"
+
+    cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    db.CFG.clear()
+    db.CFG.update(cfg)
+    c = db.conn()
+    db.log(c, "config", "配置.json", "修改流程参数", None, "、".join(changed), "人工", "工作台")
+    c.commit()
+    c.close()
+    return True, "已更新流程配置：" + "、".join(changed)
+
+
+_CONN_CACHE = [0.0, None]
+
+
+def connectors_status(force=False):
+    """查询 ChatCut 5 大平台连接状态与积分余额（带 12 秒短缓存避免阻塞页面切换）。"""
+    if not force and _CONN_CACHE[1] is not None and (time.time() - _CONN_CACHE[0] < 12):
+        return _CONN_CACHE[1]
+    try:
+        r = subprocess.run([sys.executable, str(DBPY), "chatcut", "status", "--json"], cwd=str(ROOT), capture_output=True, text=True, timeout=15)
+        if r.returncode == 0 and r.stdout.strip():
+            data = json.loads(r.stdout)
+            _CONN_CACHE[0], _CONN_CACHE[1] = time.time(), data
+            return data
+        return {"错误": (r.stderr or r.stdout or "无法连接 ChatCut MCP").strip()[:200], "platforms": []}
+    except Exception as e:
+        return {"错误": str(e)[:200], "platforms": []}
+
+
+_insight_lock = threading.Lock()
+_insight_job = {}
+
+
+def insights_action(kind, background=False):
+    """只允许同时运行一批采集或分析。浏览器重开后可继续查看这批任务。"""
+    global _insight_job
+    with _insight_lock:
+        if _insight_job.get("运行中"):
+            return False, "正在更新作品数据，请稍后再试"
+        job = {"编号": secrets.token_hex(8), "动作": kind, "运行中": True}
+        _insight_job = job
+
+    def run():
+        global _insight_job
+        try:
+            ok, message = run_insights(kind)
+        except subprocess.TimeoutExpired:
+            ok, message = False, "更新超时，已保留上次的作品数据与建议"
+        except Exception:
+            ok, message = False, "读取失败，请检查桌面端和平台授权"
+        with _insight_lock:
+            _insight_job = {**job, "运行中": False, "成功": ok, "输出": message}
+        return ok, message
+
+    if not background:
+        return run()
+    threading.Thread(target=run, name="chatcut-insights", daemon=True).start()
+    return True, job
+
+
+def run_insights(kind):
+    if kind == "同步数据":
+        return sync_metrics_action()
+    options = {"读取作品数据": [], "同步ChatCut作品": ["--refresh"], "总结作品数据": ["--t3"]}[kind]
+    r = subprocess.run([sys.executable, str(DBPY), "chatcut", "insights", *options],
+                       cwd=ROOT, capture_output=True, text=True, timeout=720 if "--refresh" in options else 270)
+    if r.returncode:
+        msg = r.stderr.strip().splitlines()
+        return False, (msg[-1][:150] if msg and "Traceback" not in r.stderr else "读取失败，请检查 ChatCut 和平台授权")
+    return True, r.stdout.strip()
+
+
+def insights_snapshot():
+    job = _insight_job
+    snapshot = db.read_works()
+    for work in snapshot.get("作品", []):
+        if work.pop("封面缓存", ""):
+            work["缩略图"] = "/api/insights-cover?id=" + quote(work["publish_id"])
+    return {**snapshot, "可用T3": bool(db.t3_executable()), "任务": job}
+
+
+def sync_metrics_action():
+    """在「看数据」页一键触发 ChatCut 0 积分链接回填与播放互动指标同步。"""
+    try:
+        r = subprocess.run([sys.executable, str(DBPY), "chatcut", "sync-metrics", "--refresh", "--json"], cwd=str(ROOT), capture_output=True, text=True, timeout=720)
+        raw = (r.stdout or "").strip()
+        if r.returncode == 0 and raw.startswith("{"):
+            d = json.loads(raw)
+            if d.get("note"):
+                return True, d["note"]
+            conn_s = "、".join(d.get("connectedPlatforms") or []) or "无已连平台"
+            msg = f"同步完成（已连平台：{conn_s}）：回填发布 {d.get('filledCount', 0)} 条，补全链接 {d.get('linkedCount', 0)} 条，更新指标 {d.get('metricsCount', 0)} 条"
+            if d.get("skippedUnconnectedCount"):
+                msg += f"（{d['skippedUnconnectedCount']} 条因平台未扫码连接已跳过）"
+            return True, msg
+        return r.returncode == 0, ((r.stdout or "") + "\n" + (r.stderr or "")).strip()[:300] or "同步完成"
+    except subprocess.TimeoutExpired:
+        return False, "同步超时，请确认 ChatCut Desktop 处于打开状态"
+    except Exception as e:
+        return False, f"同步失败：{e}"
+
+
+def connect_chatcut_cli(a):
+    """为指定 CLI 驱动一键写入 ChatCut MCP 配置。"""
+    drv = str(a.get("驱动") or db.CFG.get("驱动AI") or "Codex")
+    slug_map = {"Codex": "codex", "Claude Code": "claude", "GitHub Copilot": "copilot", "Grok CLI": "grok", "Pi": "pi", "Cursor CLI": "cursor"}
+    slug = slug_map.get(drv)
+    if not slug:
+        return True, f"{drv} 无需额外写入 MCP 配置文件"
+    r = subprocess.run([sys.executable, str(DBPY), "check", "--connect-chatcut", slug], cwd=str(ROOT), capture_output=True, text=True, timeout=15)
+    out = (r.stdout + r.stderr).strip()
+    return r.returncode == 0, out or f"已把 ChatCut 接入 {drv}"
+
+
+def terminate_running_task():
+    lock = db.folder("运行状态目录", "资源/运行记录/运行状态") / ".watch.lock"
+    if not lock.exists():
+        return True, "当前没有运行中的后台任务"
+    lines = lock.read_text(errors="ignore").splitlines()
+    pid = None
+    if len(lines) > 1:
+        try:
+            pid = json.loads(lines[1]).get("pid")
+        except Exception:
+            pass
+    if not pid and lines:
+        m = re.search(r"pid=(\d+)", lines[0])
+        if m:
+            pid = int(m.group(1))
+    if pid:
+        try:
+            os.kill(int(pid), signal.SIGTERM)
+        except OSError:
+            pass
+    lock.unlink(missing_ok=True)
+    return True, "已终止后台运行任务并释放任务锁"
+
+
+# 左下角设置:驱动 AI / 剪辑工具;模型按当前驱动动态探测(DRIVER_MODELS)
 SETTINGS = {
-    "驱动AI": {"Claude Code": {"驱动命令": "python3 框架/sop.py run-ai {prompt}"},
-               "Codex": {"驱动命令": "python3 框架/sop.py run-ai {prompt}"},
-               "Cursor CLI": {"驱动命令": "python3 框架/sop.py run-ai {prompt}"},
-               "Pi": {"驱动命令": "python3 框架/sop.py run-ai {prompt}"}},
+    "驱动AI": {
+        "Codex": {"驱动命令": "python3 框架/sop.py run-ai {prompt}"},
+        "Claude Code": {"驱动命令": "python3 框架/sop.py run-ai {prompt}"},
+        "Antigravity": {"驱动命令": "python3 框架/sop.py run-ai {prompt}"},
+        "GitHub Copilot": {"驱动命令": "python3 框架/sop.py run-ai {prompt}"},
+        "Grok CLI": {"驱动命令": "python3 框架/sop.py run-ai {prompt}"},
+        "Pi": {"驱动命令": "python3 框架/sop.py run-ai {prompt}"},
+        "Cursor CLI": {"驱动命令": "python3 框架/sop.py run-ai {prompt}"},
+    },
     "剪辑工具": {"ChatCut": {}},
 }
 
 MOTION_ENGINES = {
     "Remotion": "叠加在基础剪辑之上的动效包装：流光标题栏、弹簧金句卡、逐字高亮字幕与留存进度条",
 }
-# 各驱动对应的配置字段与可选模型(界面显示在「驱动 AI」正下方)
 MODEL_KEY_BY_DRIVER = {
-    "Claude Code": "Claude模型",
-    "Cursor CLI": "Cursor模型",
     "Codex": "Codex模型",
+    "Claude Code": "Claude模型",
+    "Antigravity": "Agy模型",
+    "GitHub Copilot": "Copilot模型",
+    "Grok CLI": "Grok模型",
     "Pi": "Pi模型",
+    "Cursor CLI": "Cursor模型",
 }
-DRIVER_MODELS = {
-    "Claude Code": {"sonnet": {"说明": "默认推荐"}, "opus": {"说明": "更强,更吃额度"}, "haiku": {"说明": "更快更省"}},
-    "Cursor CLI": {"composer-2.5": {"说明": "默认推荐;额度用尽可换 grok"},
-                   "composer-2": {"说明": "Cursor Composer"},
-                   "grok": {"说明": "额度不够时的备选"}},
-    "Codex": {"gpt-5.1-codex": {"说明": "Codex 默认档"}, "o3": {"说明": "更强"}, "o4-mini": {"说明": "更快更省"}},
-    "Pi": {},  # Pi 模型在自身 /login 里设,工作台不代选
-}
-MODEL_SETTINGS = {MODEL_KEY_BY_DRIVER[d]: opts for d, opts in DRIVER_MODELS.items() if opts}
+
+
+def get_driver_models() -> dict[str, dict]:
+    return {
+        "Codex": db.discover_codex_models(),
+        "Claude Code": {
+            "sonnet": {"说明": "默认均衡推荐"},
+            "opus": {"说明": "最强推理，适合复杂复盘"},
+            "haiku": {"说明": "极速轻量"},
+        },
+        "Antigravity": {
+            "": {"说明": "跟随 agy 默认模型"},
+            "gemini-4-carbon": {"说明": "Gemini Carbon"},
+            "gemini-4-neon": {"说明": "Gemini Neon"},
+            "gemini-4-helium": {"说明": "Gemini Helium"},
+        },
+        "GitHub Copilot": {
+            "": {"说明": "跟随 Copilot 默认模型"},
+            "claude-sonnet-4.5": {"说明": "Claude Sonnet 4.5"},
+            "gpt-5.6-sol": {"说明": "GPT-5.6-Sol"},
+        },
+        "Grok CLI": {
+            "": {"说明": "跟随 Grok 默认模型"},
+            "grok-4": {"说明": "Grok 4 主力"},
+            "grok-code-fast-1": {"说明": "Grok Code 极速"},
+        },
+        "Pi": {},
+        "Cursor CLI": {
+            "composer-2.5": {"说明": "Cursor Composer 2.5"},
+            "composer-2": {"说明": "Cursor Composer 2"},
+        },
+    }
 
 
 def _remotion_ready():
@@ -1429,18 +1889,41 @@ def _remotion_ready():
 
 
 def settings_options():
-    os.environ["PATH"] = os.pathsep.join([str(Path.home() / ".local/bin"), "/opt/homebrew/bin", os.environ.get("PATH", "")])
-    have = {"Claude Code": bool(shutil.which("claude")), "Codex": bool(shutil.which("codex")),
-            "Cursor CLI": bool(shutil.which("cursor-agent") or shutil.which("agent")), "Pi": bool(shutil.which("pi")),
-            "ChatCut": Path("/Applications/ChatCut.app").exists(), "ffmpeg": bool(shutil.which("ffmpeg"))}
-    note = {"Claude Code": "推荐", "Codex": "", "Cursor CLI": "用 Cursor 账号额度", "Pi": "开源,自带模型账号;看不到逐步过程",
-            "ChatCut": "有标题栏、金句卡等动效包装", "ffmpeg": "免费,只做基础剪辑和字幕"}
-    out = {k: [{"值": v, "已安装": have.get(v, True), "说明": note.get(v, "")} for v in opts]
-           for k, opts in SETTINGS.items()}
-    # 驱动 → 模型列表;前端按当前驱动 AI 渲染在其下方
+    ep = os.pathsep.join([str(Path.home() / ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", os.environ.get("PATH", "")])
+    os.environ["PATH"] = ep
+    agents = db.detect_cli_agents(ep)
+    home = Path.home()
+    driver_list = []
+    for v in SETTINGS["驱动AI"]:
+        info = agents.get(v) or {}
+        installed = bool(info.get("已安装"))
+        ver = info.get("版本") or ""
+        mcp_ok = db._chatcut_mcp_linked(home, v) if installed else False
+        desc = info.get("说明") or ""
+        if ver:
+            desc = f"{ver}" + (f" · 已接 ChatCut" if mcp_ok else "")
+        driver_list.append({
+            "值": v,
+            "命令": info.get("命令") or "",
+            "路径": info.get("路径") or "",
+            "版本": ver,
+            "已安装": installed,
+            "MCP已接入": mcp_ok,
+            "说明": desc,
+        })
+    tool_have = {"ChatCut": Path("/Applications/ChatCut.app").exists(),
+                 "FFmpeg": bool(shutil.which("ffmpeg")), "Blender": bool(db.blender_path())}
+    tool_note = {"ChatCut": "剪辑、混音、字幕和成片导出", "FFmpeg": "截取素材、转封装和检查输出",
+                 "Blender": "按镜头需要，在本机渲染三维动画"}
+    out = {
+        "驱动AI": driver_list,
+        "剪辑工具": [{"值": v, "已安装": tool_have[v], "说明": tool_note[v]} for v in SETTINGS["剪辑工具"]],
+        "成片工具": [{"值": v, "已安装": installed, "说明": tool_note[v]} for v, installed in tool_have.items()],
+    }
+    dm = get_driver_models()
     out["驱动模型"] = {
-        d: [{"值": m, "已安装": True, "说明": meta.get("说明", "")} for m, meta in opts.items()]
-        for d, opts in DRIVER_MODELS.items()
+        d: [{"值": m, "显示": (m or "默认模型"), "已安装": True, "说明": meta.get("说明", "")} for m, meta in opts.items()]
+        for d, opts in dm.items()
     }
     out["驱动模型键"] = dict(MODEL_KEY_BY_DRIVER)
     return out
@@ -1457,7 +1940,9 @@ def motion_options():
 
 def change_setting(a):
     key, val = a.get("项"), a.get("值")
-    table = SETTINGS if key in SETTINGS else MODEL_SETTINGS if key in MODEL_SETTINGS else None
+    dm = get_driver_models()
+    model_settings = {MODEL_KEY_BY_DRIVER[d]: opts for d, opts in dm.items() if opts}
+    table = SETTINGS if key in SETTINGS else model_settings if key in model_settings else None
     if not table or val not in table[key]:
         return False, "不支持的设置"
     cfg_path = ROOT / "配置.json"
@@ -1466,19 +1951,27 @@ def change_setting(a):
     cfg = json.loads(cfg_path.read_text())
     old = cfg.get(key)
     cfg[key] = val
-    # 模型项只有说明、无额外配置字段;驱动/剪辑才 merge 旁路字段
     extra_cfg = table[key][val]
     cfg.update({k: v for k, v in extra_cfg.items() if k != "说明"})
     cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=1) + "\n")
     db.CFG.clear()
     db.CFG.update(cfg)
+    # 切换驱动 AI 时，若本机存在 ChatCut MCP 则自动补齐对应 CLI 的 MCP 配置
+    if key == "驱动AI" and db.MCP_BIN.exists():
+        slug_map = {"Codex": "codex", "Claude Code": "claude", "GitHub Copilot": "copilot", "Grok CLI": "grok", "Pi": "pi", "Cursor CLI": "cursor"}
+        slug = slug_map.get(val)
+        if slug and not db._chatcut_mcp_linked(Path.home(), val):
+            try:
+                db._connect_chatcut_target(Path.home(), slug)
+            except Exception:
+                pass
     if key == "剪辑工具":
         extra = "(只对之后新剪的视频生效)"
-    elif key in MODEL_SETTINGS:
+    elif key in model_settings:
         extra = "(下次启动 AI 时生效;只作用于对应驱动)"
     else:
         extra = "(下次启动 AI 时生效)"
-    return True, f"{key}:{old} → {val} {extra}"
+    return True, f"{key}:{old or '默认'} → {val or '默认'} {extra}"
 
 
 def toggle_motion(a):
@@ -1542,7 +2035,7 @@ def auto_status():
             "正在做": busy, "最近一次": last[-1].name if last else ""}
 
 
-STAGE_NAME = {"8-偏好复盘": "总结你的偏好", "0-整理": "整理录像", "1-复盘选片": "转写、复盘、挑片段", "2-剪辑": "剪辑成片", "4-文案": "写标题文案",
+STAGE_NAME = {"8-偏好复盘": "总结你的偏好", "0-整理": "整理录像", "1-复盘选片": "转写、复盘、挑片段", "2-剪辑": "创作成片", "4-文案": "写标题文案",
               "5-封面": "做封面", "6-发布": "在平台设定时发布", "7-数据复盘": "看数据、回填链接",
               "代审-挑选": "代你挑片段", "代审-看片": "代你看成片", "代审-选封面": "代你选封面", "代审-发布": "代你确认发布"}
 
@@ -1920,12 +2413,37 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
             if u.path == "/api/live":
                 return self._send(200, live())
+            if u.path == "/api/styles":
+                c = db.conn()
+                try:
+                    return self._send(200, db.style_library(c))
+                finally:
+                    c.close()
+            if u.path == "/api/style-frame":
+                return self._style_frame(q)
             if u.path == "/api/state":
                 return self._send(200, state())
+            if u.path == "/api/insights-state":
+                return self._send(200, _insight_job)
+            if u.path == "/api/insights":
+                return self._send(200, insights_snapshot())
+            if u.path == "/api/insights-cover":
+                uid = q.get("id", [""])[0]
+                name = next((w.get("封面缓存") for w in db.read_works().get("作品", [])
+                             if w["publish_id"] == uid), None)
+                if name and Path(name).name == name:
+                    path = db.CC_COVERS / name
+                    if (path.suffix.lower() in (".jpg", ".jpeg", ".webp", ".png")
+                            and path.is_file() and not path.is_symlink() and path.stat().st_size < 10_000_000):
+                        return self._send(200, path.read_bytes(), mimetypes.guess_type(name)[0])
+                return self._send(404, {"错误": "封面未缓存"})
+            if u.path == "/api/connectors":
+                return self._send(200, connectors_status(force=(q.get("refresh") == ["1"])))
             if u.path == "/file":
-                return self._file(unquote(q.get("path", [""])[0]))
+                return self._file(q.get("path", [""])[0])
             if u.path == "/thumb":
-                return self._thumb(unquote(q.get("path", [""])[0]), (q.get("at") or ["1"])[0])
+                return self._thumb(q.get("path", [""])[0], (q.get("at") or ["1"])[0],
+                                   1280 if q.get("size") == ["preview"] else 480)
         except SystemExit:
             return self._send(500, {"错误": "数据库不可用,先运行 python3 框架/sop.py init"})
         except Exception as e:
@@ -1940,6 +2458,8 @@ class H(BaseHTTPRequestHandler):
         if not self._ok_origin():
             return self._send(403, {"错误": "来源不允许"})
         u = urlparse(self.path)
+        if u.path == "/api/style-reference":
+            return self._style_upload(parse_qs(u.query))
         if u.path == "/api/upload":
             return self._upload(parse_qs(u.query))
         if u.path != "/api/action" or "json" not in (self.headers.get("Content-Type") or ""):
@@ -1954,9 +2474,47 @@ class H(BaseHTTPRequestHandler):
             ok, out = False, str(e)
         self._send(200 if ok else 400, {"成功": ok, "输出": out})
 
+    def _style_upload(self, q):
+        kind = q.get("kind", [""])[0]
+        name = Path(q.get("name", [""])[0]).name.strip()
+        ext = Path(name).suffix.lower()
+        if kind not in db.STYLE_KINDS or ext not in IMG_EXT | VIDEO_EXT | db.STYLE_TEXT:
+            return self._send(400, {"成功": False, "输出": "请添加视频、图片、纯文字或字幕文件。"})
+        limit = 1024 if ext in VIDEO_EXT else 24 if ext in IMG_EXT else 2
+        raw = self.headers.get("Content-Length", "")
+        if not raw.isdigit() or not 0 < int(raw) <= limit * 1024**2:
+            return self._send(413, {"成功": False, "输出": f"文件为空或超过 {limit} MB。"})
+        sid = secrets.token_hex(12)
+        target = db.STYLE_DIR / sid / ("source" + ext)
+        try:
+            target.parent.mkdir(parents=True, exist_ok=False)
+            left = int(raw)
+            with target.open("xb") as out:
+                while left:
+                    chunk = self.rfile.read(min(left, 1024**2))
+                    if not chunk:
+                        raise OSError("上传中断")
+                    out.write(chunk)
+                    left -= len(chunk)
+            ok, msg = style_request("add", kind, sid, name[-160:])
+        except OSError:
+            ok, msg = False, "上传或启动失败，请检查本机服务和可用空间。"
+        if not ok and target.is_file():
+            target.unlink(missing_ok=True)
+            target.parent.rmdir()
+        self._send(200 if ok else 400, {"成功": ok, "输出": msg, "id": sid})
+
+    def _style_frame(self, q):
+        sid, frame = q.get("id", [""])[0], q.get("frame", ["0"])[0]
+        if re.fullmatch("[0-9a-f]{24}", sid) and re.fullmatch("[0-5]", frame):
+            path = db.STYLE_DIR / sid / f"frame-{frame}.jpg"
+            if path.is_file():
+                return self._send(200, path.read_bytes(), "image/jpeg")
+        return self._send(404, {"错误": "找不到风格预览"})
+
     def _upload(self, q):
         """流式接收浏览器拖入/选中的视频文件,直接写入本地 待加工/ 目录,不占内存。"""
-        raw_name = unquote((q.get("name") or [""])[0]).strip()
+        raw_name = (q.get("name") or [""])[0].strip()
         safe = re.sub(r"[^\w.\-\u4e00-\u9fff ]", "_", Path(raw_name).name).strip()
         if not safe or Path(safe).suffix.lower() not in VIDEO_EXT:
             return self._send(400, {"成功": False, "输出": "只支持 mp4 / mov / mkv / m4v 视频文件"})
@@ -1990,7 +2548,7 @@ class H(BaseHTTPRequestHandler):
             part.unlink(missing_ok=True)
             return self._send(500, {"成功": False, "输出": f"写入失败:{e}"})
 
-    def _thumb(self, p, at_str):
+    def _thumb(self, p, at_str, width=480):
         """用 ffmpeg 截取视频指定秒数的缩略帧并落盘缓存到 data/.thumbs/。"""
         r = rel(p)
         if not r:
@@ -2006,12 +2564,12 @@ class H(BaseHTTPRequestHandler):
         tdir = db.folder("可清理缓存目录", "资源/运行记录/可清理缓存") / ".thumbs"
         tdir.mkdir(parents=True, exist_ok=True)
         key = hashlib.sha1(f"{r}:{st.st_size}:{int(st.st_mtime)}:{at:.1f}".encode()).hexdigest()[:20]
-        jpg = tdir / f"{key}.jpg"
+        jpg = tdir / (f"{key}.jpg" if width == 480 else f"{key}.{width}.jpg")
         if not jpg.exists():
-            tmp = tdir / f".{key}.{os.getpid()}.jpg"
+            tmp = tdir / f".{key}.{threading.get_ident()}.{os.getpid()}.jpg"
             for seek in (at, 0.0):
                 cmd = ["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{seek:.2f}", "-i", str(f),
-                       "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "3", "-y", str(tmp)]
+                       "-frames:v", "1", "-vf", f"scale={width}:-2", "-q:v", "3", "-y", str(tmp)]
                 subprocess.run(cmd, capture_output=True, timeout=15)
                 if tmp.exists() and tmp.stat().st_size > 0:
                     os.replace(tmp, jpg)

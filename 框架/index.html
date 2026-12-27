@@ -855,6 +855,288 @@ video { width: 100%; background: #000; border-radius: 12px; max-height: 420px; b
   line-height: 1.6;
 }
 
+/* 发布确认工作区：按平台独立展示进度、实际页面画面与下一步操作 */
+.pub-confirm-board {
+  background: var(--bg-card);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--float);
+  margin-bottom: 18px;
+  overflow: hidden;
+}
+.pub-confirm-board.in-drawer {
+  box-shadow: none;
+  border-color: var(--border-subtle);
+  margin-bottom: 16px;
+}
+.pub-board-head {
+  padding: 15px 22px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pub-board-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pub-board-title h2 {
+  font-size: 17px;
+  font-weight: 640;
+}
+.pub-clip-block + .pub-clip-block {
+  border-top: 1px solid var(--border-mid);
+}
+.pub-clip-bar {
+  padding: 13px 22px;
+  background: var(--bg-canvas);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.pub-clip-thumb {
+  width: 44px;
+  height: 58px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--media-bg);
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-subtle);
+}
+.pub-clip-thumb.wide {
+  width: 72px;
+  height: 44px;
+}
+.pub-clip-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pub-clip-info {
+  flex: 1;
+  min-width: 180px;
+}
+.pub-clip-info strong {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 610;
+  line-height: 1.45;
+}
+.pub-clip-info small {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.pub-plat-row {
+  position: relative;
+  padding: 16px 22px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pub-plat-row + .pub-plat-row {
+  border-top: 1px solid var(--border-subtle);
+}
+.pub-plat-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--border-strong);
+}
+.pub-plat-row[data-tone="amber"]::before { background: var(--accent-amber); }
+.pub-plat-row[data-tone="coral"]::before { background: var(--accent-coral); }
+.pub-plat-row[data-tone="blue"]::before { background: var(--track); }
+.pub-plat-row[data-tone="emerald"]::before { background: var(--accent-emerald); }
+.pub-plat-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 18px;
+  align-items: center;
+}
+.pub-plat-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+}
+.pub-plat-name {
+  font-size: 15px;
+  font-weight: 640;
+  color: var(--text-primary);
+}
+.pub-plat-acct {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.pub-plat-time {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.pub-plat-desc {
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.pub-plat-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.pub-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px 8px;
+  flex-wrap: wrap;
+}
+.pub-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--text-secondary);
+}
+.pub-step.done {
+  color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+}
+.pub-step.todo {
+  color: var(--accent-amber);
+  background: var(--accent-amber-soft);
+}
+.pub-window-guide {
+  padding: 10px 13px;
+  border-radius: var(--radius-md);
+  background: var(--wash);
+  border: 1px solid var(--keyline);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pub-live-shot {
+  background: var(--bg-input);
+  border: 1px solid var(--border-mid);
+  border-radius: 10px;
+  padding: 10px 12px 12px;
+}
+.pub-live-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.pub-live-shot img {
+  width: 100%;
+  max-height: 450px;
+  object-fit: contain;
+  border-radius: 7px;
+  background: var(--media-bg);
+  border: 1px solid var(--border-subtle);
+  cursor: zoom-in;
+  display: block;
+}
+.pub-more-ops {
+  position: relative;
+}
+.pub-more-ops summary {
+  list-style: none;
+}
+.pub-more-ops summary::-webkit-details-marker {
+  display: none;
+}
+.pub-more-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 12;
+  min-width: 210px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-mid);
+  box-shadow: var(--shadow-float);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pub-more-menu button {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.pub-more-menu button:hover {
+  background: var(--soft);
+}
+.pub-more-menu button.bad {
+  color: var(--accent-coral);
+}
+.pub-more-menu button.bad:hover {
+  background: var(--accent-coral-soft);
+}
+.pub-done-strip {
+  padding: 11px 22px;
+  border-top: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--bg-canvas) 55%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.pub-done-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pub-done-item strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .pub-board-head, .pub-clip-bar, .pub-done-strip { padding-inline: 14px; }
+  .pub-plat-row { padding: 14px 14px 14px 17px; }
+  .pub-plat-main { grid-template-columns: minmax(0, 1fr); }
+  .pub-plat-acts { justify-content: flex-start; }
+}
+
 /* 成品 + 双封面 + 文案一体化舞台预览 */
 .showcase-grid {
   display: grid;
@@ -1195,9 +1477,6 @@ summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; font-w
 .flow-pick {display:grid;grid-template-columns:clamp(132px,29%,205px) minmax(0,1fr) max-content;gap:16px;align-items:center;min-width:0;width:100%;text-align:left;padding:13px;border-radius:var(--radius-md)}
 .flow-pick:hover .flow-switch {text-decoration:underline}
 .flow-pick b+span {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.flow-pick .copy-sample {gap:5px}
-.flow-pick .copy-sample b {font-size:5.9cqw}
-.flow-pick .copy-sample>span {font-size:4cqw}
 .style-reader {margin:0 13px}
 .style-reader summary {font-size:13px;color:var(--accent);cursor:pointer;padding:0 0 10px;width:fit-content}
 .style-reader .std-sec-body {font-size:14px;padding-bottom:12px}
@@ -1565,34 +1844,52 @@ summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; font-w
   .publish-actions {flex-wrap:wrap}
 }
 
-/* 风格参考的画面独立于页面主题，便于在两种外观下比较作品。 */
+/* 风格预览的明暗和色彩独立于工作台外观。 */
 #style-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,1.45vw,24px)}
-.style-card,.style-entry {text-align:left;background:var(--bg-card);border:1px solid var(--edge);border-radius:var(--radius-lg);min-width:0}
-.style-card {padding:clamp(14px,1.3vw,23px);display:flex;flex-direction:column;gap:14px;box-shadow:var(--float)}
-.style-card:hover {background:var(--bg-canvas);border-color:var(--keyline)}
+.style-card {display:flex;flex-direction:column;text-align:left;min-width:0;gap:13px;padding:16px;background:var(--bg-card);border:1px solid var(--edge);border-radius:var(--radius-lg);box-shadow:var(--float)}
+.style-card:hover {border-color:var(--keyline)}
 .style-card:focus-visible,.style-choice:focus-visible {border-color:var(--accent)}
-.style-label,.style-label span:last-child,.style-drop,.style-job {display:flex;align-items:center}
-.style-label {gap:9px;font-size:16px;font-weight:620;width:100%}
+.style-label,.style-label>span,.style-drop,.style-job {display:flex;align-items:center}
+.style-label {gap:9px;font-size:16px;font-weight:630;width:100%}
 .style-label>.svg-ic {color:var(--icon)}
-.style-label>span:last-child {margin-left:auto;font-size:13px;font-weight:510;color:var(--text-secondary);gap:3px}
+.style-label>span:last-child {min-width:0;margin-left:auto;font-size:13px;font-weight:540;color:var(--text-secondary);gap:7px}
+.style-label>span>span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.style-label>span>.svg-ic {flex:none}
 .style-card:hover .style-label>span:last-child {color:var(--accent)}
-.style-art {display:grid;place-items:center;width:100%;height:clamp(146px,min(15.5vw,24vh),285px);overflow:hidden;isolation:isolate;border-radius:9px;box-shadow:inset 0 0 0 1px #ffffff12;container-type:inline-size}
-.style-art svg {display:block;width:100%;height:100%;min-height:0;min-width:0}
-.art-pick {background:linear-gradient(125deg,#111d32,#14243d)}
-.art-edit {background:linear-gradient(120deg,#12202a,#153030)}
-.art-cover {background:radial-gradient(ellipse at 52% 70%,#62492b,#2c241e 80%)}
-.copy-art {padding-inline:5%;background:linear-gradient(115deg,#221d36,#2d2643);color:#f4f1ff}
-.copy-sample {display:flex;flex-direction:column;gap:clamp(6px,2.4cqw,15px);width:94%;border-left:3px solid #b59aff;padding:2px 0 2px 5%}
-.copy-sample b {font-size:clamp(16px,4.7cqw,32px);letter-spacing:-.02em}
-.copy-sample>span,.copy-sample em {color:#d0c9e4;font-size:clamp(12px,3cqw,18px);font-style:normal}
-.copy-sample em {color:#c4affd;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.copy-sample b,.copy-sample>span {-webkit-line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.style-art {position:relative;display:grid;place-items:center;width:100%;aspect-ratio:2.25;overflow:hidden;isolation:isolate;border-radius:9px;container-type:inline-size;background:radial-gradient(ellipse at 88% 0,#372713,#141313 47%,#09090b);color:#fffaf1;text-align:left}
+.example-photo {position:absolute;width:100%;height:100%;inset:0;object-fit:cover;z-index:-1}
+.example-type {position:absolute;inset:0 6%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2.6cqw;line-height:1.45}
+.example-type span {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.example-lead {font-size:5.25cqw;font-weight:750;letter-spacing:-.035em;line-height:1.25}
+.example-pick .example-type {gap:2.2cqw}
+.example-pick .example-type::before {content:"“";height:5.8cqw;font:700 14cqw/.85 Georgia,serif;color:#f6c965}
+.example-pick .example-lead {color:#ffda79;font-size:4.95cqw}
+.example-before,.example-after {color:#e1ddd5;font-size:3.55cqw;font-weight:480}
+.example-after {white-space:normal!important;text-wrap:pretty}
+.example-copy {background:radial-gradient(ellipse at 85% 104%,#372717 0%,#191514 43%,#0b0b0e 88%)}
+.example-type .example-body {font-size:3.5cqw;line-height:1.65;color:#e1ddd5;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;font-weight:430}
+.example-type .example-tags {color:#f7cd73;font-size:3.2cqw;font-weight:540;white-space:pre}
+.illustrated .example-type {right:51%}
+.example-type .example-heading {display:grid;gap:1.5cqw;max-width:100%;line-height:1.18;color:#fbfaff;font-weight:900;letter-spacing:-.025em;overflow:visible}
+.example-heading>span {padding:.06em .04em .12em;white-space:nowrap}
+.example-focus {color:#ffce43}
+.example-cover .example-heading {-webkit-text-stroke:.035em currentColor;text-shadow:0 .034em #b7b6b8,0 .06em #656267,0 .1em .13em #0008}
+.example-cover .example-focus {text-shadow:0 .034em #bc7b12,0 .06em #845222,0 .1em .13em #000a}
+.example-edit.illustrated .example-type {inset:0;align-items:center;justify-content:flex-end;padding:0 5% 4%;background:linear-gradient(transparent 55%,#0504089e)}
+.example-edit.illustrated .example-line {font-size:4.4cqw;color:white;text-shadow:0 .08em .2em #000;font-weight:670}
+.example-edit .example-heading {font-weight:680;letter-spacing:-.045em;gap:.5cqw}
+.example-type .example-sub {font-size:3.1cqw;font-weight:500;color:#ece9e5;white-space:normal}
+@container (max-width:265px) {
+  .example-type .example-sub,.example-type .example-tags,.example-before,.example-after {display:none}
+  .example-pick .example-lead,.example-copy .example-lead {font-size:6.8cqw;white-space:normal;text-wrap:balance}
+  .example-type .example-body {font-size:4.4cqw;-webkit-line-clamp:2}
+}
 .style-frames {background:#11141a;display:flex;justify-content:center;gap:3px}
-.style-frames img {width:33%;height:100%;object-fit:cover;min-width:0}
+.style-frames img {position:absolute;top:0;width:33%;height:100%;object-fit:cover;min-width:0}
+.style-frames img:first-child {left:0}
+.style-frames img:last-child {right:0}
 .style-frames.single img {width:100%;object-fit:contain}
-.style-caption {display:grid;gap:4px;overflow-wrap:anywhere}
-.style-caption b {font-size:17px;font-weight:650}
-.style-caption small,.style-list small,.style-drop small {display:block;font-size:13px;font-weight:400;line-height:1.6;color:var(--text-secondary)}
+.style-caption,.style-list small,.style-drop small {display:block;font-size:13px;font-weight:400;line-height:1.6;color:var(--text-secondary);overflow-wrap:anywhere}
 .style-add {margin-bottom:16px}
 .style-drop {width:100%;justify-content:center;gap:13px;min-height:100px;background:var(--soft);border:1px dashed var(--border-strong);border-radius:var(--radius-md);padding:14px;text-align:left}
 .style-drop:hover,.style-drop.over {border-color:var(--accent);background:var(--wash)}
@@ -1611,10 +1908,6 @@ summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; font-w
 .style-choice:hover .style-summary b {color:var(--accent)}
 .style-choice,.style-job {display:grid;grid-template-columns:clamp(170px,29%,216px) minmax(0,1fr) 24px;align-items:center;width:100%;gap:16px;padding:12px 16px 12px 12px}
 .style-job {grid-template-columns:auto minmax(0,1fr) auto;background:var(--soft);border-radius:var(--radius-md)}
-.style-choice .style-art {height:auto;aspect-ratio:2.25}
-.style-choice .copy-sample {gap:4px;border-width:2px}
-.style-choice .copy-sample b {font-size:5.9cqw}
-.style-choice .copy-sample span,.style-choice .copy-sample em {font-size:4cqw}
 .style-list b {font-weight:620;font-size:15px}
 .style-list small {margin-top:4px}
 .style-from {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-muted)}
@@ -1625,7 +1918,7 @@ summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; font-w
 .style-entry:hover {border-color:var(--keyline)}
 .style-entry:has([aria-pressed=true]) {border-color:var(--accent);background:var(--wash)}
 .style-summary {min-width:0;overflow-wrap:anywhere}
-.style-summary small,.style-caption small {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.style-summary small,.style-caption {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .style-actions {display:flex;gap:6px;align-items:center;justify-content:flex-end;padding:0 10px;border-left:1px solid var(--border-mid)}
 .style-actions .text-link,.style-delete {min-height:36px;color:var(--text-secondary)}
 .style-actions .text-link:hover {color:var(--accent)}
@@ -1638,6 +1931,7 @@ summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; font-w
 #style-editor label {display:grid;min-width:0;gap:6px;font-size:13px;font-weight:580;color:var(--text-secondary)}
 #style-editor :is(textarea,input,select) {min-width:0;width:100%;font-size:14px;font-weight:400;color:var(--text-primary)}
 #style-editor textarea {resize:vertical;line-height:1.75;min-height:140px;max-height:42dvh}
+#style-editor textarea[name="sample"] {min-height:64px;line-height:1.55}
 #style-editor .form-error {color:var(--accent-coral);font-size:13px}
 #style-editor .form-error:empty {display:none}
 #style-editor p {color:var(--text-secondary);line-height:1.75}
@@ -1649,29 +1943,19 @@ summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; font-w
 }
 .style-choice[aria-pressed=true] .style-tick {background:var(--action);border-color:transparent;color:var(--action-ink)}
 #toast {color:#f4f6fa}
-@media(min-width:1101px) and (max-height:758px) {
-  .style-card {gap:10px;padding:13px}
-  .style-art {height:clamp(135px,22vh,166px)}
-}
-@media(max-width:1100px) {
-  .style-art {height:clamp(135px,17.5vw,190px)}
-  .style-card {gap:12px}
-  .style-caption small {font-size:13px}
+@media(max-width:1100px), (max-height:758px) {
+  .style-card {gap:11px;padding:13px}
 }
 @media(max-width:780px) {
   #style-grid {grid-template-columns:minmax(0,1fr)}
-  .style-art {height:clamp(128px,36vw,220px)}
 }
 @media(max-width:620px) {
   .style-choice {grid-template-columns:minmax(0,1fr) 24px;gap:10px;padding:12px}
-  .style-choice .style-art {grid-column:1/-1;aspect-ratio:3}
+  .style-choice .style-art {grid-column:1/-1}
   .style-list b {font-size:15px}
-  .style-choice .copy-sample b {font-size:5cqw}
-  .style-choice .copy-sample span,.style-choice .copy-sample em {font-size:3.4cqw}
   .style-drop {padding:12px;gap:10px}
   .style-help {gap:12px}
   .style-label {font-size:15px}
-  .style-caption b {font-size:16px}
 }
 
 .edit-flow h3 {font-size:15px}
@@ -1703,7 +1987,7 @@ summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; font-w
 }
 @media(max-width:680px) {
   .flow-pick {grid-template-columns:minmax(0,1fr) max-content;gap:8px;padding:12px}
-  .flow-style .style-art {aspect-ratio:3;grid-column:1/-1}
+  .flow-style .style-art {grid-column:1/-1}
   .edit-tools>div {grid-template-columns:minmax(0,1fr) max-content;gap:2px}
   .edit-tools dd:first-of-type {grid-area:2 / 1 / 3 / 3}
 }
@@ -1729,9 +2013,6 @@ summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; font-w
 .work-style-row select {width:100%;font-size:14px;color:var(--text-primary);font-weight:450;min-height:40px}
 .work-style-row.specified select {color:var(--accent);border-color:var(--keyline)}
 .work-sample .style-art {height:auto;aspect-ratio:2.16;border-radius:7px}
-.work-sample .copy-sample {gap:3px;border-width:2px}
-.work-sample .copy-sample b {font-size:5.6cqw}
-.work-sample .copy-sample span,.work-sample .copy-sample em {font-size:4cqw}
 #work-reset {margin-right:auto;color:var(--accent)}
 #work-reset:disabled {color:var(--text-muted)}
 #work-error:not(:empty) {color:var(--accent-coral);padding-top:12px}
@@ -1898,6 +2179,7 @@ let dataTier = "latest", dataPlat = "", comparison = "平台";
 let stdDocPath = "标准/创作标准.md", stdEditing = null, showFlowCfg = false, stdSection = 0;
 let flowStep = 1, savingStandard = false;
 let openId = null, openKind = null, picked = new Set(), coverSel = {}, dirty = {}, flashId = null, tagSel = {}, pubSel = {}, vidVerSel = {};
+let PUB_TASKS = null, pubTasksLoading = false, pubTasksCheckedAt = 0, pubPreviews = {}, pubBusy = {}, pubHints = {}, pubAutoTimer = null, pubAutoUntil = 0;
 let wasBusy = null, liveSig = "", lastLiveFetchMs = 0;
 let stateSeq = 0, stateStamp = "", offline = false, pendingRefresh = false;
 
@@ -2157,7 +2439,7 @@ async function act(body, msg, noReload) {
   const j = await post(body);
   if (j.成功) toast(msg || j.输出 || "已完成");
   else toast(j.输出 || j.错误 || "操作未生效", false);
-  if (!noReload && !["打开", "打开平台"].includes(body.动作)) await load();
+  if (!noReload && !["打开", "打开平台", "打开ChatCut发布页", "查看发布画面"].includes(body.动作)) await load();
   return j.成功;
 }
 
@@ -2549,6 +2831,7 @@ function render() {
   if ($("#review-detail")) bindReview();
   bindInsights();
   ensureAccounts();
+  ensurePublishTasks();
   if (page === "data" && dataSubTab === "platforms" && !CONN && !connLoading) fetchConnectors();
   bindDockDrop();
   renderBulk();
@@ -2595,7 +2878,7 @@ async function uploadVideos(fileList) {
           else { toast(j.输出 || "导入失败", false); resolve(false); }
         } catch (err) { toast("导入失败", false); resolve(false); }
       };
-      xhr.onerror = () => { uploadMsg = ""; toast("无法连接本地工作台服务 (请确认访问 http://127.0.0.1:8765/)", false); resolve(false); };
+      xhr.onerror = () => { uploadMsg = ""; toast(`无法连接本地工作台服务（请确认服务正在运行：${location.origin}）`, false); resolve(false); };
       xhr.send(f);
     });
     if (!ok) break;
@@ -2871,6 +3154,498 @@ function recordings() {
   </div>`;
 }
 
+function isPubConfirmClip(x) {
+  return x.type === "clip" && activePubs(x.ps || []).some(p => ["需人工", "半成功", "待发布"].includes(p.状态));
+}
+function isOnlyPubErrClip(x) {
+  return x.type === "clip" && x.state === "err" && x.k.状态 !== "需人工" && (x.errP || []).length > 0;
+}
+function pubAlertSummary(errors) {
+  const pubClips = errors.filter(isOnlyPubErrClip);
+  if (pubClips.length && pubClips.length === errors.length) {
+    const platCount = pubClips.reduce((n, x) => n + (x.errP ? x.errP.length : 0), 0);
+    return `${platCount} 个平台等待发布确认，前往处理队列完成核对`;
+  }
+  return `${errors.length} 项需要核对，查看处理队列`;
+}
+function fallbackPubTask(p) {
+  const schedIso = p.发布时间 || p.预计排期 || "";
+  const schedHm = hm(schedIso);
+  const why = p.原因 || "";
+  const lastCk = p.上次核对 || "";
+  let category = "failed", summary = why || "等待核对发布状态";
+  if (p.状态 === "已发布") {
+    category = "published";
+    summary = `作品已发布上线${schedHm ? "（" + schedHm + "）" : ""}`;
+  } else if (p.状态 === "已定时") {
+    if (lastCk.includes("desktop_scheduled")) {
+      category = "scheduled_desktop";
+      summary = `已设 ChatCut 本地定时（${schedHm}），到点前请保持电脑唤醒且 ChatCut 运行`;
+    } else {
+      category = "scheduled_native";
+      summary = `平台已确认定时发布${schedHm ? "（" + schedHm + "）" : ""}`;
+    }
+  } else if (p.状态 === "待发布") {
+    category = "queued";
+    summary = schedHm ? `已排定 ${schedHm}，等待按序设定平台定时` : "已进入定时发布队列";
+  } else if (needLogin(p)) {
+    category = "needs_login";
+    summary = `${p.平台}登录曾失效，正在检查 ChatCut 最新连接状态…`;
+  } else if (p.疑似半成功 || p.状态 === "半成功") {
+    category = "uncertain";
+    summary = "正在连接 ChatCut 查询原发布任务，避免重复上传…";
+  }
+  return {
+    publish_id: p.publish_id,
+    clip_id: p.clip_id,
+    平台: p.平台,
+    dbState: p.状态,
+    category,
+    signedIn: true,
+    accountName: p.目标账号 || "",
+    hasLiveSession: false,
+    scheduleAt: schedIso,
+    scheduleHm: schedHm,
+    url: p.作品链接 || "",
+    manageUrl: p.后台链接 || "",
+    completedLabels: [],
+    pendingLabels: [],
+    summary
+  };
+}
+function getPubTaskInfo(p) {
+  const live = PUB_TASKS && PUB_TASKS.tasks && PUB_TASKS.tasks[p.publish_id];
+  if (!live) return fallbackPubTask(p);
+  return {
+    ...live,
+    url: live.url || p.作品链接 || "",
+    scheduleHm: live.scheduleHm || hm(p.发布时间 || p.预计排期 || "")
+  };
+}
+const PUB_CAT_META = {
+  awaiting_confirm: { label: "等待确认", pill: "fail", tone: "amber" },
+  needs_login: { label: "登录失效", pill: "err", tone: "coral" },
+  login_recovered: { label: "登录已恢复", pill: "me", tone: "blue" },
+  uncertain: { label: "发布结果待查", pill: "fail", tone: "amber" },
+  session_closed: { label: "发布窗已关闭", pill: "fail", tone: "amber" },
+  failed: { label: "需核对", pill: "err", tone: "coral" },
+  queued: { label: "排队定时中", pill: "ai", tone: "blue" },
+  scheduled_native: { label: "平台已定时", pill: "ok", tone: "emerald" },
+  scheduled_desktop: { label: "本地定时已设", pill: "ok", tone: "emerald" },
+  published: { label: "已发布", pill: "ok", tone: "emerald" }
+};
+function renderPubMoreMenu(p, t) {
+  const pid = esc(p.publish_id), plat = esc(p.平台);
+  const items = [];
+  items.push(`<button type="button" onclick="closePubMenus();openPubWindow('${pid}','manage')">在 ChatCut 打开创作后台</button>`);
+  if (!["scheduled_native", "scheduled_desktop", "published"].includes(t.category)) {
+    items.push(`<button type="button" onclick="closePubMenus();markPubManualDone('${pid}','${plat}','已定时')">后台已排好定时，同步为已定时</button>`);
+    items.push(`<button type="button" onclick="closePubMenus();markPubManualDone('${pid}','${plat}','已发布')">作品已发出，同步为已发布</button>`);
+  }
+  if (["uncertain", "session_closed", "failed"].includes(t.category)) {
+    items.push(`<button type="button" onclick="closePubMenus();confirmAllowDupModal('${pid}','${plat}')">后台确认无稿，重新定时发布</button>`);
+  }
+  if (["awaiting_confirm", "needs_login", "login_recovered", "session_closed", "failed", "queued"].includes(t.category)) {
+    items.push(`<button type="button" onclick="closePubMenus();returnPubToDraft('${pid}','${plat}')">退回文案草稿重改</button>`);
+    items.push(`<button type="button" class="bad" onclick="closePubMenus();discardOnePub('${pid}','${plat}')">此平台不发了</button>`);
+  }
+  return `<details class="pub-more-ops">
+    <summary class="btn sm" aria-label="${plat}更多处理" title="更多处理">${ic("more", 16)}</summary>
+    <div class="pub-more-menu">${items.join("")}</div>
+  </details>`;
+}
+function renderPubPlatRow(p) {
+  const t = getPubTaskInfo(p);
+  const meta = PUB_CAT_META[t.category] || PUB_CAT_META.failed;
+  const pid = p.publish_id, ePid = esc(pid), ePlat = esc(p.平台);
+  const busy = pubBusy[pid] || "";
+  const pv = pubPreviews[pid];
+  const hint = pubHints[pid] || "";
+  const isRunningNow = running([pid]) || (L?.在干活 && L?.环节 === "6-发布" && (L?.对象 || []).includes(pid));
+  const acct = t.accountName ? esc(t.accountName) : accountRef(p.平台);
+  const timeText = t.scheduleHm ? (t.category === "queued" && !p.发布时间 ? `预计定时 ${t.scheduleHm}` : `定时 ${t.scheduleHm}`) : "";
+
+  let actions = "";
+  if (t.category === "awaiting_confirm") {
+    const pvOpen = !!(pv && (pv.open || pv.loading));
+    actions = `
+      <button type="button" class="btn sm" ${pv?.loading ? "disabled" : ""} onclick="inspectPubPage('${ePid}')">${ic("image", 14)} ${pv?.loading ? "截图中…" : pvOpen ? "收起页面" : "查看实际页面"}</button>
+      <button type="button" class="btn sm" ${busy ? "disabled" : ""} onclick="openPubWindow('${ePid}','current')">${ic("ext", 13)} 弹出发布窗口</button>
+      <button type="button" class="btn sm pri" ${busy ? "disabled" : ""} onclick="confirmPubTask('${ePid}')">${ic("check", 14)} ${busy === "confirm" ? "正在确认…" : "确认定时发布"}</button>
+      ${renderPubMoreMenu(p, t)}`;
+  } else if (t.category === "needs_login") {
+    actions = `
+      <button type="button" class="btn sm" ${pubTasksLoading ? "disabled" : ""} onclick="fetchPublishTasks(true)">${ic("refresh", 14)} 扫码后刷新</button>
+      <button type="button" class="btn sm pri" ${busy ? "disabled" : ""} onclick="loginPubPlat('${ePlat}','${ePid}')">${ic("ext", 13)} 唤起 ChatCut 扫码</button>
+      ${renderPubMoreMenu(p, t)}`;
+  } else if (t.category === "login_recovered") {
+    actions = `
+      <button type="button" class="btn sm" ${busy ? "disabled" : ""} onclick="loginPubPlat('${ePlat}','${ePid}')">切换扫码</button>
+      <button type="button" class="btn sm pri" ${busy ? "disabled" : ""} onclick="continuePubTask('${ePid}',false)">${ic("check", 14)} ${busy === "continue" ? "启动中…" : "继续定时发布"}</button>
+      ${renderPubMoreMenu(p, t)}`;
+  } else if (t.category === "uncertain") {
+    actions = `
+      <button type="button" class="btn sm" ${pubTasksLoading ? "disabled" : ""} onclick="fetchPublishTasks(true,true)">${ic("refresh", 14)} ${pubTasksLoading ? "查询中…" : "查询原任务"}</button>
+      <button type="button" class="btn sm pri" ${busy ? "disabled" : ""} onclick="openPubWindow('${ePid}','manage')">${ic("ext", 13)} 在 ChatCut 查看后台</button>
+      ${renderPubMoreMenu(p, t)}`;
+  } else if (t.category === "session_closed") {
+    actions = `
+      <button type="button" class="btn sm" ${busy ? "disabled" : ""} onclick="openPubWindow('${ePid}','manage')">${ic("ext", 13)} 在 ChatCut 查看后台</button>
+      <button type="button" class="btn sm pri" ${busy ? "disabled" : ""} onclick="confirmAllowDupModal('${ePid}','${ePlat}')">重新定时发布</button>
+      ${renderPubMoreMenu(p, t)}`;
+  } else if (t.category === "queued") {
+    actions = isRunningNow
+      ? `<span class="dim"><span class="dot busy"></span> 正在调用 ChatCut 设定定时…</span>`
+      : `<button type="button" class="btn sm" onclick="returnPubToDraft('${ePid}','${ePlat}')">撤回草稿</button>
+         <button type="button" class="btn sm pri" ${L?.在干活 || aiStarting ? "disabled" : ""} onclick="runAiNow('正在按排期设定定时发布…')">${ic("clock", 14)} 立即设定定时</button>`;
+  } else if (["scheduled_native", "scheduled_desktop", "published"].includes(t.category)) {
+    actions = `
+      ${t.url ? `<a class="btn sm" href="${esc(t.url)}" target="_blank" rel="noopener">查看作品 ${ic("ext", 12)}</a>` : ""}
+      <button type="button" class="btn sm" onclick="openPubWindow('${ePid}','manage')">查看后台</button>`;
+  } else {
+    actions = `
+      <button type="button" class="btn sm" ${busy ? "disabled" : ""} onclick="openPubWindow('${ePid}','manage')">${ic("ext", 13)} 查看后台</button>
+      <button type="button" class="btn sm pri" ${busy ? "disabled" : ""} onclick="continuePubTask('${ePid}',false)">${busy === "continue" ? "启动中…" : "继续定时发布"}</button>
+      ${renderPubMoreMenu(p, t)}`;
+  }
+
+  const stepsHtml = (t.completedLabels?.length || t.pendingLabels?.length) ? `<div class="pub-steps">
+    ${(t.completedLabels || []).map(s => `<span class="pub-step done">${ic("check", 12)} ${esc(s)}</span>`).join("")}
+    ${(t.pendingLabels || []).map(s => `<span class="pub-step todo">${esc(s)}</span>`).join("")}
+  </div>` : "";
+
+  const hintHtml = hint ? `<div class="pub-window-guide">
+    <span>${esc(hint)}</span>
+    <div class="btns">
+      <button type="button" class="btn xs" onclick="openPubWindow('${ePid}','current')">再次前置窗口</button>
+      <button type="button" class="btn xs pri" onclick="fetchPublishTasks(true)">我已点完，立即同步</button>
+    </div>
+  </div>` : "";
+
+  let shotHtml = "";
+  if (pv && (pv.open || pv.loading)) {
+    const imgUrl = pv.image ? `${file(pv.image)}&t=${encodeURIComponent(pv.capturedAt || "")}` : "";
+    shotHtml = `<div class="pub-live-shot">
+      <div class="pub-live-head">
+        <span>ChatCut 实际发布页画面${pv.capturedAt ? " · 截取于 " + esc(pv.capturedAt) : ""}（0 积分本地快照）</span>
+        <div class="btns">
+          ${imgUrl ? `<button type="button" class="btn xs" data-img="${esc(imgUrl)}" data-cap="${ePlat} 实际发布页面 · 点击任意处关闭" onclick="openLightbox(this.dataset.img,this.dataset.cap)">${ic("expand", 12)} 放大查看</button>` : ""}
+          <button type="button" class="btn xs" ${pv.loading ? "disabled" : ""} onclick="inspectPubPage('${ePid}',true)">${ic("refresh", 12)} 刷新画面</button>
+          <button type="button" class="btn xs" onclick="closePubPreview('${ePid}')">收起</button>
+        </div>
+      </div>
+      ${pv.loading && !imgUrl
+        ? `<div class="dim" style="padding:26px 12px;text-align:center">正在从 ChatCut 读取当前发布页画面…</div>`
+        : pv.error
+        ? `<div class="callout warn" style="margin:0">${esc(pv.error)}</div>`
+        : `<img src="${esc(imgUrl)}" alt="${ePlat} 实际发布页画面" data-img="${esc(imgUrl)}" data-cap="${ePlat} 实际发布页面 · 点击任意处关闭" onclick="openLightbox(this.dataset.img,this.dataset.cap)">`}
+    </div>`;
+  }
+
+  return `<div class="pub-plat-row" data-tone="${meta.tone}">
+    <div class="pub-plat-main">
+      <div>
+        <div class="pub-plat-meta">
+          <span class="pub-plat-name">${ePlat}</span>
+          <span class="pill ${meta.pill}">${esc(meta.label)}</span>
+          <span class="pub-plat-acct">${acct}</span>
+          ${timeText ? `<span class="pub-plat-time">· ${esc(timeText)}</span>` : ""}
+        </div>
+        <div class="pub-plat-desc">${esc(t.summary)}</div>
+      </div>
+      <div class="pub-plat-acts">${actions}</div>
+    </div>
+    ${stepsHtml}
+    ${hintHtml}
+    ${shotHtml}
+  </div>`;
+}
+function renderDonePubStrip(donePubs) {
+  if (!donePubs.length) return "";
+  return `<div class="pub-done-strip">
+    <span>已完成排期：</span>
+    ${donePubs.map(p => {
+      const t = getPubTaskInfo(p);
+      const isDesk = t.category === "scheduled_desktop";
+      const badge = t.category === "published"
+        ? `已发布`
+        : isDesk
+        ? `ChatCut 本地定时 ${t.scheduleHm || ""}（需保持电脑唤醒与 ChatCut 打开）`
+        : `平台已定时 ${t.scheduleHm || ""}`;
+      return `<span class="pub-done-item">
+        <span class="pill ok">${ic("check", 11)} ${esc(p.平台)}</span>
+        <span>${esc(badge)}</span>
+        ${t.url
+          ? `<a href="${esc(t.url)}" target="_blank" rel="noopener">查看作品</a>`
+          : `<button type="button" class="text-link" style="min-height:22px;font-size:12.5px" onclick="openPubWindow('${esc(p.publish_id)}','manage')">查看后台</button>`}
+      </span>`;
+    }).join('<span class="dim">·</span>')}
+  </div>`;
+}
+function renderPubConfirmBoard(pubClips) {
+  const activeCount = pubClips.reduce((n, x) => n + activePubs(x.ps).filter(p => ["需人工", "半成功", "待发布"].includes(p.状态)).length, 0);
+  const autoPolling = pubAutoTimer && Date.now() < pubAutoUntil;
+  return `<section class="pub-confirm-board" id="pub-confirm-board" aria-label="发布确认">
+    <div class="pub-board-head">
+      <div class="pub-board-title">
+        <h2>发布确认</h2>
+        <span class="count">${activeCount}</span>
+        <span class="dim">${PUB_TASKS?.错误 ? esc(PUB_TASKS.错误) : autoPolling ? "正在自动监听 ChatCut 操作结果并实时同步…" : PUB_TASKS?.checkedAt ? "已与 ChatCut 实时对账 · " + esc(PUB_TASKS.checkedAt) : "正在与 ChatCut 核对各平台原任务…"}</span>
+      </div>
+      <div class="btns">
+        <button type="button" class="btn sm" ${pubTasksLoading ? "disabled" : ""} onclick="fetchPublishTasks(true,true)">${ic("refresh", 14)} ${pubTasksLoading ? "对账中…" : "刷新对账"}</button>
+      </div>
+    </div>
+    ${pubClips.map(x => {
+      const { k, ps } = x;
+      const actPs = activePubs(ps).filter(p => p.状态 !== "草稿");
+      const todoPs = actPs.filter(p => !["已定时", "已发布"].includes(getPubTaskInfo(p).dbState) && !["scheduled_native", "scheduled_desktop", "published"].includes(getPubTaskInfo(p).category));
+      const donePs = actPs.filter(p => !todoPs.includes(p));
+      const pCov = actPs.find(p => p.封面竖文件) || ps.find(p => p.封面竖文件);
+      const thumb = pCov?.封面竖文件 ? file(pCov.封面竖文件) : (k.视频缩略图 || "");
+      const isPortrait = !!(pCov?.封面竖文件);
+      return `<div class="pub-clip-block">
+        ${pubClips.length > 1 || k.标题 ? `<div class="pub-clip-bar">
+          ${thumb ? `<span class="pub-clip-thumb ${isPortrait ? "" : "wide"}"><img src="${esc(thumb)}" alt=""></span>` : ""}
+          <div class="pub-clip-info">
+            <strong>${esc(k.标题 || k.clip_id)}</strong>
+            <small><span>${esc(k.clip_id)}</span><span>共 ${actPs.length} 个发布平台，已完成 ${donePs.length} 个</span></small>
+          </div>
+          <button type="button" class="text-link" data-id="${esc(k.clip_id)}" onclick="openItem('clip',this.dataset.id)">成片与文案 ${ic("chevron", 14)}</button>
+        </div>` : ""}
+        <div class="pub-plat-list">${(todoPs.length ? todoPs : actPs).map(renderPubPlatRow).join("")}</div>
+        ${todoPs.length ? renderDonePubStrip(donePs) : ""}
+      </div>`;
+    }).join("")}
+  </section>`;
+}
+function renderClipPubPanel(k, ps) {
+  const actPs = activePubs(ps).filter(p => p.状态 !== "草稿");
+  if (!actPs.length) return "";
+  return `<section class="pub-confirm-board in-drawer" aria-label="各平台发布状态与确认">
+    <div class="pub-board-head">
+      <div class="pub-board-title">
+        <h3>各平台发布确认</h3>
+        <span class="dim">${PUB_TASKS?.checkedAt ? "ChatCut 对账于 " + esc(PUB_TASKS.checkedAt) : "正在与 ChatCut 对账…"}</span>
+      </div>
+      <button type="button" class="btn xs" ${pubTasksLoading ? "disabled" : ""} onclick="fetchPublishTasks(true,true)">${ic("refresh", 13)} ${pubTasksLoading ? "对账中…" : "刷新对账"}</button>
+    </div>
+    <div class="pub-plat-list">${actPs.map(renderPubPlatRow).join("")}</div>
+  </section>`;
+}
+function closePubMenus() {
+  document.querySelectorAll(".pub-more-ops[open]").forEach(d => { d.open = false; });
+}
+addEventListener("click", e => {
+  document.querySelectorAll(".pub-more-ops[open]").forEach(d => {
+    if (!d.contains(e.target)) d.open = false;
+  });
+});
+function refreshPubTaskViews() {
+  const board = $("#pub-confirm-board");
+  if (board && S) {
+    const pubClips = items().filter(isPubConfirmClip);
+    if (pubClips.length) board.outerHTML = renderPubConfirmBoard(pubClips);
+    else render();
+  }
+  const drawerBoard = $("#pub-drawer-board");
+  if (drawerBoard && openId && S) {
+    const k = S.切片.find(c => c.clip_id === openId);
+    if (k) drawerBoard.innerHTML = renderClipPubPanel(k, pubsOf(openId));
+  }
+  ensureAccounts();
+}
+function ensurePublishTasks() {
+  if (!S || pubTasksLoading) return;
+  const need = S.发布.some(p => ["待发布", "需人工", "半成功"].includes(p.状态)) || !!$("#pub-drawer-board");
+  if (need && (!PUB_TASKS || Date.now() - pubTasksCheckedAt > 12000)) fetchPublishTasks(false);
+}
+async function fetchPublishTasks(force = false, reconcile = false) {
+  if (pubTasksLoading) return;
+  pubTasksLoading = true;
+  refreshPubTaskViews();
+  let syncedNow = [];
+  try {
+    let data;
+    if (reconcile) {
+      const j = await post({ 动作: "发布对账", 深查: true });
+      if (!j.成功 || !j.输出 || typeof j.输出 !== "object") throw new Error(j.输出 || j.错误 || "对账未完成");
+      data = j.输出;
+    } else {
+      const r = await fetch("/api/publish-tasks" + (force ? "?refresh=1" : ""), { cache: "no-store" });
+      data = await r.json();
+      if (!r.ok || data.错误) throw new Error(data.错误 || "无法读取 ChatCut 发布状态");
+    }
+    PUB_TASKS = data;
+    syncedNow = Array.isArray(data.synced) ? data.synced : [];
+    for (const pid of Object.keys(pubHints)) {
+      const cat = data.tasks?.[pid]?.category;
+      if (["scheduled_native", "scheduled_desktop", "published"].includes(cat)) delete pubHints[pid];
+    }
+  } catch (e) {
+    PUB_TASKS = { ...(PUB_TASKS || { tasks: {} }), 错误: e.message || "无法连接 ChatCut 对账" };
+    if (reconcile) toast(PUB_TASKS.错误, false);
+  } finally {
+    pubTasksCheckedAt = Date.now();
+    pubTasksLoading = false;
+  }
+  if (syncedNow.length) {
+    toast("已自动同步：" + syncedNow.join("、"));
+    await load(false, true);
+  } else {
+    refreshPubTaskViews();
+  }
+}
+function startPubAutoSync(durationMs = 75000) {
+  pubAutoUntil = Math.max(pubAutoUntil, Date.now() + durationMs);
+  if (pubAutoTimer) { refreshPubTaskViews(); return; }
+  pubAutoTimer = setInterval(() => {
+    const stillActive = S?.发布?.some(p => ["待发布", "需人工", "半成功"].includes(p.状态));
+    if (Date.now() > pubAutoUntil || !stillActive) {
+      clearInterval(pubAutoTimer);
+      pubAutoTimer = null;
+      refreshPubTaskViews();
+      return;
+    }
+    if (!document.hidden && !pubTasksLoading) fetchPublishTasks(true, false);
+  }, 4000);
+  refreshPubTaskViews();
+}
+async function inspectPubPage(pid, forceRefresh = false) {
+  const cur = pubPreviews[pid];
+  if (cur && cur.open && !forceRefresh && !cur.loading) {
+    pubPreviews[pid] = { ...cur, open: false };
+    refreshPubTaskViews();
+    return;
+  }
+  pubPreviews[pid] = { ...(cur || {}), open: true, loading: true, error: "" };
+  refreshPubTaskViews();
+  const j = await post({ 动作: "查看发布画面", id: pid });
+  if (j.成功 && j.输出 && typeof j.输出 === "object") {
+    pubPreviews[pid] = { open: true, loading: false, image: j.输出.image, capturedAt: j.输出.capturedAt, error: "" };
+  } else {
+    pubPreviews[pid] = { open: true, loading: false, image: "", capturedAt: "", error: j.输出 || j.错误 || "未能读取页面画面" };
+  }
+  refreshPubTaskViews();
+}
+function closePubPreview(pid) {
+  if (pubPreviews[pid]) {
+    pubPreviews[pid].open = false;
+    refreshPubTaskViews();
+  }
+}
+async function openPubWindow(pid, targetPage = "current") {
+  pubBusy[pid] = "open";
+  refreshPubTaskViews();
+  const j = await post({ 动作: "打开ChatCut发布页", id: pid, 页面: targetPage });
+  delete pubBusy[pid];
+  if (j.成功) {
+    toast(j.输出 || "已在 ChatCut 打开对应页面");
+    if (targetPage === "current") startPubAutoSync(75000);
+    else refreshPubTaskViews();
+  } else {
+    toast(j.输出 || j.错误 || "打开 ChatCut 页面失败", false);
+    refreshPubTaskViews();
+  }
+}
+async function loginPubPlat(plat, pid) {
+  pubBusy[pid] = "login";
+  refreshPubTaskViews();
+  const j = await post({ 动作: "打开平台", 平台: plat, 页面: "登录" });
+  delete pubBusy[pid];
+  if (j.成功) {
+    toast(j.输出 || `已在 ChatCut 打开${plat}扫码窗口`);
+    pubHints[pid] = `已在 ChatCut 弹出${plat}扫码窗口，手机扫码成功后此处会自动刷新为可继续发布。`;
+    startPubAutoSync(90000);
+  } else {
+    toast(j.输出 || j.错误 || "唤起扫码失败", false);
+    refreshPubTaskViews();
+  }
+}
+async function confirmPubTask(pid) {
+  pubBusy[pid] = "confirm";
+  refreshPubTaskViews();
+  const j = await post({ 动作: "确认ChatCut定时", id: pid });
+  delete pubBusy[pid];
+  if (!j.成功) {
+    toast((j.输出 && j.输出.message) || j.输出 || j.错误 || "确认未完成", false);
+    await fetchPublishTasks(true, false);
+    return;
+  }
+  const out = j.输出 || {};
+  if (out.outcome === "scheduled") {
+    delete pubHints[pid];
+    if (pubPreviews[pid]) pubPreviews[pid].open = false;
+    toast(out.message || "已确认定时发布");
+    await fetchPublishTasks(true, false);
+    await load(false, true);
+  } else {
+    pubHints[pid] = out.message || "已在 ChatCut 弹出发布窗口，请在窗口底部点击「定时发布」，完成后工作台会自动同步。";
+    toast("已弹出 ChatCut 发布窗口，请点窗口底部的「定时发布」");
+    startPubAutoSync(90000);
+  }
+}
+async function continuePubTask(pid, allowDup = false) {
+  pubBusy[pid] = "continue";
+  refreshPubTaskViews();
+  const j = await post({ 动作: "继续定时发布", id: pid, 允许重传: !!allowDup });
+  delete pubBusy[pid];
+  if (!j.成功) {
+    toast(j.输出 || j.错误 || "未能启动定时发布", false);
+    refreshPubTaskViews();
+    return;
+  }
+  delete pubHints[pid];
+  toast(j.输出 || "已启动定时发布");
+  await load(false, true);
+  pollLive();
+  startPubAutoSync(90000);
+}
+function confirmAllowDupModal(pid, plat) {
+  modal(
+    `确认重新上传并定时发布到 ${plat}？`,
+    `请先点「在 ChatCut 打开创作后台」确认 <b>${esc(plat)}</b> 作品列表和草稿箱里没有刚才那条视频，以免发重。<br><br>确认后系统仍只设为<b>排期定时发布</b>，绝不立即发出。`,
+    "已确认无稿，重新定时发布",
+    () => continuePubTask(pid, true),
+    true
+  );
+}
+function markPubManualDone(pid, plat, toState) {
+  modal(
+    `将 ${plat} 标记为「${toState}」？`,
+    `仅当你已在 ${esc(plat)} 创作者后台核实该视频确实<b>${esc(toState)}</b>时使用，更新后本地不再提示待处理。`,
+    `确认标为${toState}`,
+    async () => {
+      await resume("pub", pid, toState);
+      await fetchPublishTasks(true, false);
+    }
+  );
+}
+function returnPubToDraft(pid, plat) {
+  modal(
+    `将 ${plat} 退回文案草稿？`,
+    `退回后可在「确认发布」环节重新修改 ${esc(plat)} 的标题、简介或定时时间。`,
+    "退回草稿",
+    async () => {
+      await act({ 动作: "发布状态", id: pid, 状态: "草稿" }, `${plat} 已退回草稿`);
+      await fetchPublishTasks(true, false);
+    }
+  );
+}
+function discardOnePub(pid, plat) {
+  reasonModal(
+    `取消在 ${plat} 发布这条视频？`,
+    `只取消 ${esc(plat)} 这一个平台，其他平台和本地成片文件不受影响。`,
+    TAGS.pubOff,
+    "取消该平台发布",
+    async (tg, memo) => {
+      await act({ 动作: "发布状态", id: pid, 状态: "已废弃", 标签: tg, 批注: memo }, `已取消 ${plat} 发布`);
+      await fetchPublishTasks(true, false);
+    },
+    true
+  );
+}
+
 function reviewPage() {
   const mine = mineItems(), inbox = S.收件.length, queue = activeQueue();
   const errors = mine.filter(x=>x.state!=="me");
@@ -2888,24 +3663,28 @@ function reviewPage() {
       <nav class="stage-tabs" aria-label="处理与审核环节">${tabs}</nav>
     </div>
     ${S.试用暂停发布?'<p class="info-banner">试用期间暂停发布和数据回填。</p>':""}
-    ${!gate ? queueView(queue,errors) : `${errors.length?`<button class="alert-row" onclick="go('review/queue')">${ic("alert")} ${errors.length} 项需要核对，查看处理队列 ${ic("chevron")}</button>`:""}
+    ${!gate ? queueView(queue,errors) : `${errors.length?`<button class="alert-row" onclick="go('review/queue')">${ic("alert")} ${esc(pubAlertSummary(errors))} ${ic("chevron")}</button>`:""}
       <div id="gate-work">${reviewBench(gate,gates.filter(x=>x.col===active))}</div>`}
   </div>`;
 }
 function queueView(queue,errors) {
   const next = L?.下一步, files = S.收件.length;
   const busy = aiStarting||L?.在干活;
-  const progress = busy ? livePanel() : next && (next.环节!=="0-整理" || !files) ?
+  const pubClips = items().filter(isPubConfirmClip);
+  const otherErrors = errors.filter(x => !isOnlyPubErrClip(x));
+  const otherQueue = queue.filter(x => !isPubConfirmClip(x));
+  const pubBoard = pubClips.length ? renderPubConfirmBoard(pubClips) : "";
+  const progress = busy ? livePanel() : next && (next.环节!=="0-整理" || !files) && !(next.环节==="6-发布" && pubClips.length) ?
     `<div class="next-task line"><div><h3>下一步，${esc(next.说明)}</h3><div class="dim">${next.对象.map(esc).join("、")}</div></div>${runButton()}</div>` : "";
-  const alerts = errors.length ? `<section class="needs-help"><h3>${ic("alert")} 需要核对（${errors.length}）</h3>${errors.map(mediaCard).join("")}</section>` : "";
-  const waiting = queue.length ? `<section class="pending-list"><h2>排队与进行中</h2>${queue.map(mediaCard).join("")}</section>` : "";
-  if (!files && !alerts && !progress && !waiting) {
+  const alerts = otherErrors.length ? `<section class="needs-help"><h3>${ic("alert")} 需要核对（${otherErrors.length}）</h3>${otherErrors.map(mediaCard).join("")}</section>` : "";
+  const waiting = otherQueue.length ? `<section class="pending-list"><h2>排队与进行中</h2>${otherQueue.map(mediaCard).join("")}</section>` : "";
+  if (!files && !pubBoard && !alerts && !progress && !waiting) {
     const target = nextReview();
     return `<button class="drop-empty" onclick="triggerVideoPicker()">${ic("upload",28)}
       <strong>选择或拖入长录像</strong><span>支持 MP4、MOV、MKV、M4V，也可以直接粘贴文件</span></button>
       ${target?`<a class="btn" href="#review/${target.col}">前往${target.title}</a>`:""}`;
   }
-  return alerts+progress+(files?recordings():"")+waiting;
+  return pubBoard+alerts+progress+(files?recordings():"")+waiting;
 }
 function nextReview() {
   const mine = mineItems();
@@ -3005,6 +3784,7 @@ function bindReview() {
 function setupClip(x,root) {
   if (x.col==="auth") updatePlanCount();
   if (root.querySelector("[data-cc-account]")) ensureAccounts();
+  if (root.querySelector("#pub-drawer-board")) ensurePublishTasks();
   const vid=root.querySelector("video[data-s]");
   if (vid) clipPlayer(vid);
   bindDrop(x.id);
@@ -3880,85 +4660,41 @@ function toggleSourceMenu(btn) {
   btn.setAttribute("aria-expanded",!menu.hidden);
 }
 let sourceScope="";
-// 预览只在浏览器中排版。只展示选中的示例与参考帧，不写入成片或封面目录。
-let styleGraphicId=0;
-function stylePreview(kind,opt,previewShot) {
+// 示例只影响浏览器中的展示，切换示例不改变默认风格、任务或创作标准。
+let sampleIndex=0;
+function styleSamples(opt) {
+  return (opt?.sample||"").split("\n").map(x=>x.trim()).filter(Boolean);
+}
+function cycleStyleSamples() {
+  sampleIndex++;
+  $("#style-grid").innerHTML=styleCards();
+}
+function stylePreview(kind,opt) {
   if (!opt) return `<span class="style-art style-empty" aria-hidden="true">${ic("plus",24)}</span>`;
   if (opt.frames) {
     const indexes=opt.frames>2 ? [0,Math.floor(opt.frames/2),opt.frames-1] : [0];
     return `<span class="style-art style-frames ${indexes.length===1?"single":""}" aria-hidden="true">${indexes.map(i=>
       `<img loading="lazy" src="/api/style-frame?id=${encodeURIComponent(opt.id)}&amp;frame=${i}" alt="">`).join("")}</span>`;
   }
-  const id="look"+(++styleGraphicId), sample=opt.sample||opt.title;
-  const clipText=(s,n)=>esc(s.length>n?s.slice(0,n-1)+"…":s);
-  const parts=sample.split(/\s*[／/]\s*/).filter(Boolean).slice(0,3);
-  const graphic=inner=>`<span class="style-art art-${kind}" aria-hidden="true"><svg viewBox="0 0 480 184" width="480" height="184">${inner}</svg></span>`;
-  if (kind==="copy") {
-    const body=opt.guide?.split(/\n+/).slice(1).join(" ").replace(/[*#]/g,"")||opt.description;
-    return `<span class="style-art copy-art" aria-hidden="true">
-      <span class="copy-sample"><b>${esc(sample)}</b><span>${esc(body)}</span></span></span>`;
-  }
+  const samples=styleSamples(opt), n=sampleIndex%(samples.length||1);
+  const sample=samples[n]||opt.title, src=opt.images?.[n];
+  const parts=sample.split(/\s*[／/]\s*/).filter(Boolean);
+  const [first,second,...rest]=parts;
+  const line=(cl,txt)=>txt?`<span class="${cl}">${esc(txt)}</span>`:"";
+  const art=inner=>`<span class="style-art example-${kind}${src?" illustrated":""}" role="img" aria-label="示例，${esc(sample)}">
+    ${src?`<img class="example-photo" src="${file(src)}" alt="" onerror="this.parentNode.classList.remove('illustrated');this.remove()">`:""}
+    <span class="example-type">${inner}</span></span>`;
   if (kind==="pick") {
-    const a=82, b=390;
-    const beats=Array.from({length:145},(_,i)=>{
-      const x=24+i*3, amp=2+Math.abs(Math.sin(i*2.8)*Math.sin(i*.123+sample.length))**.75*25+4*Math.sin(i*.67)**2;
-      return `<path d="M${x} ${+(99-amp).toFixed(1)}v${+(2*amp).toFixed(1)}" stroke="${x>a&&x<b?"#83bdff":"#49556c"}" stroke-width="1.9" stroke-linecap="round"/>`;
-    }).join("");
-    return graphic(`<rect x="${a}" y="54" width="${b-a}" height="84" rx="6" fill="#1b3965" stroke="#619eff" stroke-width="2"/>
-      ${parts.map((word,i)=>{
-        const x=a+(b-a)*(i+.5)/parts.length;
-        return `<text x="${x}" y="36" fill="#d6e6ff" font-size="16" text-anchor="middle" font-weight="600">${clipText(word,Math.floor(16/parts.length))}</text>
-          ${i===parts.length-1?"":`<path d="M${x+(b-a)/(2*parts.length)-5} 26l5 5-5 5" fill="none" stroke="#7390bd" stroke-width="1.8"/>`}`;
-      }).join("")}
-      ${beats}
-      ${[a,b].map(x=>`<rect x="${x-5}" y="53" width="11" height="86" fill="#639fff" rx="4"/><path stroke="#173766" stroke-width="2" d="M${x+.5} 87v18"/>`).join("")}
-      ${[0,1,2,3,4].map(i=>`<text x="${34+103*i}" y="163" text-anchor="middle" fill="#a3b7d4" font-size="12" font-family="monospace">${["00:00","00:30","01:00","01:30","02:00"][i]}</text>`).join("")}`);
+    return art(line("example-before",second&&first)+line("example-lead",second||first)+line("example-after",rest.join(" ")));
   }
-  if (kind==="edit") {
-    const shot=previewShot??(S.收件.find(f=>f.缩略图)?.缩略图 || S.素材.find(f=>f.缩略图)?.缩略图);
-    const still=(x,y,w,h)=>
-      `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 100 58" preserveAspectRatio="xMidYMid slice"><rect width="100" height="58" fill="#7abfd7"/><circle cx="68" cy="19" r="11" fill="#ffe7ac"/><path fill="#3b6b8a" d="M0 50 38 9 67 42 89 20 100 29V58H0Z"/><path fill="#1c405f" d="M0 24 58 53 100 35V58H0Z"/></svg>${shot?`<image href="${esc(shot)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" onerror="this.remove()"/>`:""}`;
-    const spans=[65,117,79], cuts=["开场","展开","结论"];
-    return graphic(`<rect x="37" y="10" width="95" height="164" rx="7" fill="#0b1018" stroke="#46616d"/>
-      <g text-anchor="middle" font-weight="800" font-size="11"><text x="84.5" y="32" fill="#fff">${clipText(parts[0]||opt.title,7)}</text>
-      <text x="84.5" y="47" fill="#ffd057">${clipText(parts[1]||"",7)}</text>${still(38,57,93,53)}
-      <text x="84.5" y="131" fill="#fff" font-size="9">${clipText(opt.title,9)}</text><rect x="61" y="142" width="47" height="2" rx="1" fill="#f9c94a"/></g>
-      <g transform="translate(163,22)">
-        ${Array.from({length:28},(_,i)=>`<path d="M${10*i} 3v${i%5?4:8}" stroke="#749199"/>`).join("")}
-        ${spans.map((w,i)=>{
-          const x=spans.slice(0,i).reduce((a,b)=>a+b,0)+i*5;
-          return `<rect x="${x}" y="26" width="${w}" height="26" rx="4" fill="${i===1?"#83e5d0":"#214a48"}"/>
-            <text x="${x+w/2}" y="44" font-size="13.5" font-weight="600" text-anchor="middle" fill="${i===1?"#143c37":"#c2f5eb"}">${cuts[i]}</text>
-            <clipPath id="${id}-${i}"><rect x="${x}" y="58" rx="4" width="${w}" height="46"/></clipPath>
-            <g clip-path="url(#${id}-${i})">${still(x,58,w,46)}</g>`;
-        }).join("")}
-        <rect y="110" width="271" height="26" rx="4" fill="#214a48"/>
-        ${Array.from({length:88},(_,i)=>`<path d="M${5+i*3} 123v${Math.round(9*Math.sin(i*2.6))}" stroke="#78ddc2" stroke-width="2"/>`).join("")}
-        <path d="M113 0h14v7l-7 7-7-7Z" fill="#88ffe4"/><path d="M120 7v135" stroke="#88ffe4" stroke-width="1.6"/>
-      </g>`);
+  if (kind==="copy") {
+    return art(line("example-lead",first)+line("example-body",second)+line("example-tags",rest.join(" ")));
   }
-  const [dark,bright,gold]=["#161417","#50381c","#ffcf55"];
-  const top=clipText(parts[0]||opt.title,5), bottom=clipText(parts[1]||"",4);
-  const prop=(x,y,scale)=>`<g transform="translate(${x},${y}) scale(${scale})">
-    <g transform="rotate(-12) skewY(4)">
-      <rect x="-30" y="-39" width="62" height="76" rx="7" fill="#a5701d" transform="rotate(24)"/>
-      <rect x="-30" y="-39" width="62" height="76" rx="7" fill="#fcca57" transform="rotate(13)"/>
-      <rect x="-35" y="-42" width="62" height="78" rx="7" fill="url(#${id}gold)" stroke="#fff1b7" stroke-width="1.5"/>
-      <path d="M-23-23H8M-23-11H1M-23 1H-6" stroke="#855510" stroke-width="5" stroke-linecap="round"/>
-      <circle cx="20" cy="17" r="23" fill="#9e6508"/><circle cx="20" cy="14" r="22" fill="url(#${id}gold)" stroke="#fff1b7"/>
-      <path d="M9 14l8 8 15-17" fill="none" stroke="#5c3a08" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-    </g></g>`;
-  return graphic(`<defs>
-    <linearGradient id="${id}bg" x2="1" y2="1"><stop stop-color="${dark}"/><stop offset="1" stop-color="${bright}"/></linearGradient>
-    <linearGradient id="${id}gold" x2=".6" y2="1"><stop stop-color="#fff6bf"/><stop offset=".58" stop-color="#ffcc57"/><stop offset="1" stop-color="#d38b1d"/></linearGradient>
-    </defs>
-    <g fill="url(#${id}bg)" stroke="#ffe8af" stroke-opacity=".26"><rect x="73" y="12" width="120" height="160" rx="6"/><rect x="215" y="20" width="192" height="144" rx="6"/></g>
-    <g fill="#fff" font-size="19" font-weight="900" letter-spacing="-.5">
-      <text x="133" y="42" text-anchor="middle">${top}</text><text x="133" y="67" text-anchor="middle" fill="${gold}" font-size="24">${bottom}</text>
-      <text x="229" y="87">${top}</text><text x="229" y="114" fill="${gold}" font-size="24">${bottom}</text></g>
-    ${prop(133,118,.94)}${prop(364,94,.86)}`);
+  if (kind==="edit"&&src) return art(line("example-line",parts.join(" ")));
+  const size=Math.min(kind==="cover"?9.1:7.6, 40/Math.max(1,...parts.slice(0,2).map(t=>Array.from(t).length)));
+  return art(`<span class="example-heading" style="font-size:${Math.max(4,size)}cqw">
+    ${line("example-top",first)}${line("example-focus",second)}</span>${line("example-sub",rest.join(" "))}`);
 }
-
 
 const STYLE_TYPES={pick:"scissors",edit:"film",cover:"image",copy:"edit"};
 const styleFormats=".mp4,.mov,.m4v,.mkv,.png,.jpg,.jpeg,.webp,.txt,.md,.srt,.vtt";
@@ -4024,10 +4760,7 @@ function openWorkStyle(trigger) {
   function preview(kind) {
     const g=S.风格库[kind], opt=g.choices.find(c=>c.id===(draft[kind]||g.selected)) || g.choices.find(c=>c.id===g.selected);
     const row=form.querySelector(`[data-local-kind="${kind}"]`);
-    const thumb=item.type==="file"?S.收件.find(f=>f.文件===item.name)?.缩略图:
-      item.type==="clip"?S.切片.find(k=>k.clip_id===item.id)?.视频缩略图:
-      S.素材.find(s=>s.source_id===item.id)?.缩略图;
-    row.querySelector(".work-sample").innerHTML=stylePreview(kind,opt,thumb||"");
+    row.querySelector(".work-sample").innerHTML=stylePreview(kind,opt);
     row.querySelector(".work-sample").title=opt?.description||"仅用通用标准";
     if (kind==="edit") row.querySelector(".work-guide").textContent=g.error||opt?.description||"仅用通用标准";
     row.querySelector("select").value=draft[kind]||"";
@@ -4094,21 +4827,27 @@ function openWorkStyle(trigger) {
 }
 
 
+function hasStyleSamples() {
+  return Object.values(S.风格库).some(g=>g.choices.some(c=>c.id===g.selected&&!c.frames&&styleSamples(c).length>1));
+}
 function stylesPage() {
   if (!S.风格库) return `<div class="empty-box">请更新工作台服务后刷新。</div>`;
-  return `<div class="page-head"><h1>风格选择</h1></div>
+  return `<div class="page-head"><h1>风格选择</h1>
+    <button class="text-link" id="cycle-samples" ${hasStyleSamples()?"":"hidden"} onclick="cycleStyleSamples()" title="只切换预览，不更改风格">${ic("refresh",15)} 换组示例</button></div>
     <div id="style-grid">${styleCards()}</div>`;
 }
 function styleCards() {
+  const cycle=$("#cycle-samples");
+  if(cycle) cycle.hidden=!hasStyleSamples();
   return Object.entries(STYLE_TYPES).map(([kind,icon])=>{
     const g=S.风格库[kind], opt=g.choices.find(c=>c.id===g.selected);
     const pending=g.choices.filter(c=>c.status==="learning").length;
     const failed=g.choices.some(c=>c.status==="error");
     const note=styleUploads.has(kind)?"上传中":pending?`${pending} 项学习中`:failed?"学习失败":"";
     return `<button class="style-card" data-style="${kind}" onclick="openStyles('${kind}')" aria-haspopup="dialog">
-      <span class="style-label">${ic(icon,19)}${g.title}<span>${note?esc(note):"管理"} ${ic("chevron",15)}</span></span>
+      <span class="style-label">${ic(icon,18)}${esc(g.title)}<span><span>${esc(note||opt?.title||"管理")}</span>${ic("down",14)}</span></span>
       ${stylePreview(kind,opt)}
-      <span class="style-caption"><b>${esc(opt?.title||"通用标准")}</b><small>${esc(g.error||opt?.description||"添加你的第一套风格")}</small></span>
+      <span class="style-caption">${esc(g.error||opt?.description||"添加你的第一套风格")}</span>
     </button>`;
   }).join("");
 }
@@ -4126,12 +4865,12 @@ function styleDialog(kind,id="",remove=false) {
   const action=remove?"删除风格":opt?"保存风格":"新建风格";
   const replacement=selected && choices.length?`<label>新的默认风格<select name="replacement" required>
       ${choices.map(c=>`<option value="${esc(c.id)}">${esc(c.title)}</option>`).join("")}</select></label>`:"";
-  const help=kind==="pick"?"用「 / 」分隔选片节点":kind==="copy"?"一句示例标题":"用「 / 」分隔两行标题";
+  const help={pick:"前因 / 转折 / 结果",edit:"画面中的一句字幕",cover:"第一行 / 第二行",copy:"标题 / 正文 / 话题"}[kind];
   $("#mbox").innerHTML=`<form id="style-editor">
     <h3>${remove?"删除「"+esc(title)+"」？":(opt?"编辑":"新建")+esc(group.title)}</h3>
     ${remove?`<p>${opt.path?"这份标准将移入本地风格回收站。":"将从风格库移除这条记录。"}${used?`${used} 条单独指定的任务将改为跟随默认。`:""}${selected&&!choices.length?"删除后，此类别只使用通用标准。":""}${kind==="edit"?"已开剪版本的验收标准保持不变。":""}</p>${replacement}`:
     `<label>风格名称<input required name="title" maxlength="48" autocomplete="off" placeholder="给这套风格起个名字" value="${esc(title)}"></label>
-    ${opt?.frames?"":`<label>预览示例<input name="sample" maxlength="100" value="${esc(opt?.sample||"")}" placeholder="${help}"></label>`}
+    ${opt?.frames?"":`<label>预览示例 · 每行一组，仅用于展示<textarea name="sample" rows="${Math.min(5,Math.max(2,styleSamples(opt).length+1))}" maxlength="605" placeholder="${help}">${esc(opt?.sample||"")}</textarea></label>`}
     <label>风格标准<textarea name="guide" rows="9" required maxlength="12000" placeholder="第一行概括风格，再写具体做法和验收要求。支持 Markdown。">${esc(opt?.guide||opt?.description||"")}</textarea></label>
     ${stylePath(opt)}`}
     <p class="form-error" role="alert"></p>
@@ -5021,7 +5760,8 @@ function renderDrawer() {
       ${folder ? `<button class="btn sm" onclick="reveal('${esc(folder)}')">${ic("folder", 14)} 文件夹</button>` : ""}
       <button class="btn sm" onclick="closeDrawer()">关闭</button>
     </div>
-    ${x.state === "err" ? `<div class="task-panel err"><div class="task-lead">${ic("alert", 16)} 需要你处理</div>${errBlock(x, false)}${stopBar(x)}</div>` : ""}
+    ${x.state === "err" && !isOnlyPubErrClip(x) ? `<div class="task-panel err"><div class="task-lead">${ic("alert", 16)} 需要你处理</div>${errBlock(x, false)}${stopBar(x)}</div>` : ""}
+    ${isOnlyPubErrClip(x) && !["pub","data"].includes(x.col) ? `<div id="pub-drawer-board">${renderClipPubPanel(k, ps)}</div>` : ""}
     ${nextBox(x)}
     <details><summary>查看片段详情与选题理由</summary>
       <div class="callout" style="margin-top:8px">
@@ -5459,27 +6199,13 @@ function nextBox(x,showBrief=false) {
     case "pub":
     case "data": {
       const nonDraft = ps.filter(p => p.状态 !== "草稿");
-      const waitingPub = activePubs(ps).some(p => p.状态 === "待发布");
-      const pubTitle = x.state === "err"
-        ? "当前发布状态（需人工处理）"
-        : x.col === "data"
-        ? "已发布上线"
-        : waitingPub
-        ? "正在排队设定平台定时发布"
-        : "已设好平台定时发布";
-      const receipts = nonDraft.filter(p => p.上次核对);
+      const publishedOnly = nonDraft.filter(p => p.状态 === "已发布");
       return `${mediaShowcasePanel(k, ps, { title: "成片视频、封面与发布文案", showCopy: true })}
-      <div class="task-panel">
-        <div class="task-lead" style="justify-content:space-between">
-          <span>${waitingPub && x.state !== "err" ? '<span class="dot busy" style="margin-right:6px"></span>' : ""}${pubTitle}</span>
-          <button class="btn xs" onclick="openSettings()">${ic("settings", 12)} 账号备注</button>
-        </div>
-        ${platTable(nonDraft, dataTier==="latest"?"72h":dataTier)}
-        ${receipts.map(p => `<div class="pub-receipt">
-          <b>${esc(p.平台)} 平台核对回执</b>${p.上次核对时间 ? ` <span style="opacity:0.75">(${esc(hm(p.上次核对时间))})</span>` : ""}：${esc(p.上次核对)}
-        </div>`).join("")}
-        ${waitingPub ? `<div class="btns" style="margin-top:12px">${activePubs(ps).filter(p => p.状态 === "待发布").map(p => `<button class="btn sm" onclick="act({动作:'发布状态',id:'${esc(p.publish_id)}',状态:'草稿'},'已撤回授权')">撤回 ${esc(p.平台)} 的授权</button>`).join("")}</div>` : ""}
-      </div>`;
+      <div id="pub-drawer-board">${renderClipPubPanel(k, ps)}</div>
+      ${publishedOnly.length ? `<div class="task-panel">
+        <div class="task-lead">已发布作品指标</div>
+        ${platTable(publishedOnly, dataTier==="latest"?"72h":dataTier)}
+      </div>` : ""}`;
     }
     default:
       return `${k.成片 ? mediaShowcasePanel(k, ps, { title: "当前成片预览", showCopy: true }) : ""}<div class="task-panel"><div class="task-lead">${k.卡住 ? "可能卡住了" : esc(x.label)}</div><div class="dim">${k.卡住 ? esc(k.卡住) : "该环节由 AI 自动处理，完成后会推进到下一步。"}</div>${x.state === "err" ? "" : stopBar(x)}</div>`;
@@ -5488,7 +6214,10 @@ function nextBox(x,showBrief=false) {
 
 function copyForm(p) {
   const id = p.publish_id;
-  const titles = (p.候选标题列表||[]).map(t => String(t).split("|"));
+  const titles = (p.候选标题列表||[]).map(t => {
+    const [number, formula, ...title] = t.split("|");
+    return [number, formula, title.join("|")];
+  });
   return `<label class="f" for="t-${esc(id)}">作品标题 <span id="dirty-${esc(id)}" style="color:var(--accent);display:${dirty[id] ? "inline" : "none"}">· 未保存</span></label>
     <input type="text" id="t-${esc(id)}" value="${esc(p.标题)}" oninput="markDirty('${esc(id)}')">
     ${titles.length ? `<div style="margin-top:8px">${titles.map(([n, f, t]) => `<div class="cand"><span class="pill ${n === p.推荐 ? "me" : ""}">${n === p.推荐 ? "推荐" : esc(f)}</span><span class="txt">${esc(t)}</span><button class="btn xs" onclick="document.getElementById('t-${esc(id)}').value=this.dataset.t;markDirty('${esc(id)}')" data-t="${esc(t)}">换这个</button></div>`).join("")}</div>` : ""}

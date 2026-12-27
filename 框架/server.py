@@ -468,10 +468,7 @@ def state():
     acct_map = db.CFG.get("发布账号") or {}
     for p in pubs:
         p["封面竖文件"], p["封面横文件"] = rel(p.get("封面竖")), rel(p.get("封面横"))
-        try:
-            p["候选标题列表"] = json.loads(p.get("候选标题") or "[]")
-        except ValueError:
-            p["候选标题列表"] = []
+        p["候选标题列表"] = read_title_candidates(p.get("候选标题"))
         p["数据"] = met.get(p["publish_id"], {})
         p["后台链接"] = p.get("后台链接") or db.ADMIN_URL.get(p["平台"])
         p["登录链接"] = db.LOGIN_URL.get(p["平台"])
@@ -802,6 +799,12 @@ def action(a):
         return save_flow_config(a)
     if kind in ("读取作品数据", "同步ChatCut作品", "总结作品数据", "同步数据"):
         return insights_action(kind, a.get("后台") is True)
+    if kind == "发布对账":
+        pid = oid if ID_RE.match(str(oid or "")) else ""
+        data = publish_tasks_status(force=True, sync=True, reconcile=bool(a.get("深查")), pub_id=pid, by_human=True)
+        return ("错误" not in data), (data.get("错误") if "错误" in data else data)
+    if kind == "打开ChatCut发布页":
+        return open_chatcut_publish_page(a)
     if kind == "接入ChatCut":
         return connect_chatcut_cli(a)
     if kind == "打开平台":
@@ -891,8 +894,15 @@ def action(a):
             decide("确认发布", oid, oid if a["状态"] == "待发布" else "", oid if a["状态"] == "已废弃" else "",
                    ",".join(tags), ";".join(x for x in (memo, pub_edit_note(oid)) if x))
         if ok:
+            invalidate_pub_cache()
             clear_cooldown([oid])
         return ok, out
+    if kind == "查看发布画面":
+        return inspect_chatcut_publish_page(oid)
+    if kind == "确认ChatCut定时":
+        return confirm_chatcut_publish(oid)
+    if kind == "继续定时发布":
+        return continue_scheduled_publish(oid, bool(a.get("允许重传")))
     if kind == "改文案":
         fields = dict(a.get("字段") or {})
         if "发布时间" in fields:
@@ -916,7 +926,10 @@ def action(a):
         pairs = [f"{k}={v}" for k, v in fields.items() if k in PUB_FIELDS]
         if not pairs:
             return False, "没有可改的字段"
-        return run_db("update", "pub", oid, *pairs, "--by", "人工")
+        ok, out = run_db("update", "pub", oid, *pairs, "--by", "人工")
+        if ok:
+            invalidate_pub_cache()
+        return ok, out
     if kind == "选封面":
         return pick_cover(a, oid)
     if kind == "打开":
@@ -1264,6 +1277,7 @@ def resume(a):
         return False, f"现在是「{r[0]}」,不能直接改成「{to}」"
     ok, out = run_db("set", k, oid, to, "--by", "人工", "--note", "工作台:" + allowed[to] + ((":" + a["备注"]) if a.get("备注") else ""))
     if ok:
+        invalidate_pub_cache()
         clear_cooldown([oid])
     return ok, out
 
@@ -1275,8 +1289,17 @@ def delete_record(a):
     note = "工作台:" + ((a.get("备注") or "").strip() or "人工移除不合格或不需要的记录")
     ok, out = run_db("delete", k, oid, "--by", "人工", "--note", note)
     if ok:
+        invalidate_pub_cache()
         clear_cooldown([oid])
     return ok, out
+
+
+def read_title_candidates(raw):
+    """兼容旧草稿，读取时不改写数据库。"""
+    try:
+        return db.normalize_title_candidates(json.loads(raw or "[]"))
+    except (ValueError, TypeError):
+        return []
 
 
 def pub_edit_note(pid):
@@ -1286,10 +1309,10 @@ def pub_edit_note(pid):
     c.close()
     if not r:
         return ""
-    try:
-        cands = {x.split("|")[0]: x.split("|")[-1] for x in json.loads(r["候选标题"] or "[]")}
-    except ValueError:
-        cands = {}
+    cands = {}
+    for item in read_title_candidates(r["候选标题"]):
+        number, _, title = item.split("|", 2)
+        cands[number] = title
     rec = cands.get(r["推荐"] or "")
     if rec and rec != r["标题"]:
         used = next((k for k, v in cands.items() if v == r["标题"]), None)
@@ -1698,6 +1721,141 @@ def save_flow_config(a):
 
 
 _CONN_CACHE = [0.0, None]
+_PUB_TASKS_CACHE = [0.0, None]
+
+
+def invalidate_pub_cache():
+    _PUB_TASKS_CACHE[0] = 0.0
+
+
+def publish_tasks_status(force=False, sync=True, reconcile=False, pub_id="", by_human=False):
+    """读取 ChatCut 各平台发布任务实时对账结果，并自动将已确认定时的平台回填到 sop.db。"""
+    use_cache = not force and not reconcile and not pub_id
+    if use_cache and _PUB_TASKS_CACHE[1] is not None and (time.time() - _PUB_TASKS_CACHE[0] < 10):
+        return _PUB_TASKS_CACHE[1]
+    cmd = [sys.executable, str(DBPY), "chatcut", "tasks", "--json"]
+    if sync and not os.environ.get("SOP_PREVIEW_NO_PUBLISH"):
+        cmd.append("--sync")
+    if reconcile:
+        cmd.append("--reconcile")
+    if pub_id:
+        cmd += ["--publish-id", pub_id]
+    if by_human:
+        cmd.append("--by-human")
+    try:
+        r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=55 if reconcile else 28)
+        if r.returncode == 0 and r.stdout.strip():
+            data = json.loads(r.stdout)
+            if not pub_id:
+                _PUB_TASKS_CACHE[0], _PUB_TASKS_CACHE[1] = time.time(), data
+            return data
+        return {"错误": (r.stderr or r.stdout or "无法连接 ChatCut 对账发布状态").strip()[:240], "tasks": {}, "synced": []}
+    except Exception as e:
+        return {"错误": str(e)[:240], "tasks": {}, "synced": []}
+
+
+def inspect_chatcut_publish_page(oid):
+    try:
+        r = subprocess.run(
+            [sys.executable, str(DBPY), "chatcut", "inspect", oid, "--json"],
+            cwd=str(ROOT), capture_output=True, text=True, timeout=45,
+        )
+        raw = (r.stdout or "").strip()
+        if raw.startswith("{"):
+            d = json.loads(raw)
+            return bool(d.get("ok")), (d if d.get("ok") else (d.get("message") or "未能读取发布页面画面"))
+        return False, ((r.stderr or raw or "未能读取发布页面画面").strip()[:240])
+    except subprocess.TimeoutExpired:
+        return False, "读取发布画面超时，可点「弹出 ChatCut 窗口」直接查看"
+    except Exception as e:
+        return False, f"读取发布画面失败：{e}"
+
+
+def open_chatcut_publish_page(a):
+    target = str(a.get("id") or a.get("平台") or "").strip()
+    if not target or not (ID_RE.match(target) or target in db.ADMIN_URL):
+        return False, "目标平台或发布记录无效"
+    pg = str(a.get("页面") or "current")
+    if pg not in ("current", "manage", "drafts", "upload", "home"):
+        pg = "current"
+    try:
+        r = subprocess.run(
+            [sys.executable, str(DBPY), "chatcut", "open-page", target, "--page", pg, "--json"],
+            cwd=str(ROOT), capture_output=True, text=True, timeout=45,
+        )
+        invalidate_pub_cache()
+        raw = (r.stdout or "").strip()
+        if raw.startswith("{"):
+            d = json.loads(raw)
+            return bool(d.get("ok")), (d.get("message") or "已在 ChatCut 打开页面")
+        return r.returncode == 0, ((raw + "\n" + (r.stderr or "")).strip()[:240] or "已在 ChatCut 打开页面")
+    except subprocess.TimeoutExpired:
+        return False, "唤起 ChatCut 窗口超时，请确认桌面端处于打开状态"
+    except Exception as e:
+        return False, f"打开失败：{e}"
+
+
+def confirm_chatcut_publish(oid):
+    if os.environ.get("SOP_PREVIEW_NO_PUBLISH"):
+        return False, "试用预览模式暂停发布操作"
+    try:
+        r = subprocess.run(
+            [sys.executable, str(DBPY), "chatcut", "confirm", oid, "--json"],
+            cwd=str(ROOT), capture_output=True, text=True, timeout=120,
+        )
+        invalidate_pub_cache()
+        raw = (r.stdout or "").strip()
+        if raw.startswith("{"):
+            d = json.loads(raw)
+            return bool(d.get("ok")), (d if d.get("ok") else (d.get("message") or "确认未成功"))
+        return False, ((r.stderr or raw or "确认未成功").strip()[:240])
+    except subprocess.TimeoutExpired:
+        invalidate_pub_cache()
+        return False, "等待平台响应超时，工作台将自动对账状态，切勿重复点击上传"
+    except Exception as e:
+        return False, f"确认定时发布失败：{e}"
+
+
+def continue_scheduled_publish(oid, allow_dup=False):
+    if os.environ.get("SOP_PREVIEW_NO_PUBLISH"):
+        return False, "试用预览模式暂停发布操作"
+    c = db.conn()
+    pr = c.execute("select 状态,扩展,平台 from publishes where publish_id=?", (oid,)).fetchone()
+    c.close()
+    if not pr:
+        return False, "找不到发布记录"
+    cur_st, raw_ext, plat = pr[0], pr[1], pr[2]
+    if cur_st in ("已定时", "已发布"):
+        return True, f"{plat}已完成{cur_st}，无需重复操作"
+    if cur_st not in ("需人工", "半成功", "待发布"):
+        return False, f"当前状态为「{cur_st}」，请先完成前序审核"
+    if cur_st == "半成功" and not allow_dup:
+        return False, "发布结果未明时请先核对创作者后台，确认无稿后再勾选允许重传"
+    if allow_dup:
+        try:
+            ext = json.loads(raw_ext or "{}")
+            if not isinstance(ext, dict):
+                ext = {}
+        except Exception:
+            ext = {}
+        ext["allowDuplicateOnce"] = True
+        ok_u, out_u = run_db("update", "pub", oid, f"扩展={json.dumps(ext, ensure_ascii=False)}", "--by", "人工")
+        if not ok_u:
+            return False, out_u
+    if cur_st != "待发布":
+        note_s = "工作台:确认后台无稿允许重传" if allow_dup else "工作台:继续定时发布"
+        ok_s, out_s = run_db("set", "pub", oid, "待发布", "--by", "人工", "--note", note_s)
+        if not ok_s:
+            return False, out_s
+    invalidate_pub_cache()
+    f = db.folder("运行状态目录", "资源/运行记录/运行状态") / ".watch_clear.json"
+    try:
+        have = json.loads(f.read_text()).get("对象", [])
+    except Exception:
+        have = []
+    f.write_text(json.dumps({"对象": sorted(set(have) | {oid})}, ensure_ascii=False))
+    kick(force=True, urgent=True, manual=True)
+    return True, f"已启动 {plat} 定时发布，稍后将自动同步状态"
 
 
 def connectors_status(force=False):
@@ -2299,18 +2457,25 @@ def set_gate(a):
 
 
 def open_platform(a):
-    """在发布工具里打开平台的登录页/作品管理页。ChatCut 模式下点登录直接唤起 ChatCut 本地扫码连接器。"""
+    """在发布工具里打开平台的登录页/作品管理页。ChatCut 模式下直接唤起 ChatCut 内已登录窗口，免去浏览器未登录迷路。"""
     plat, which = a.get("平台"), a.get("页面")
     url = (db.LOGIN_URL if which == "登录" else db.ADMIN_URL).get(plat)
     if not url:
         return False, "未知平台"
     what = "登录页" if which == "登录" else "作品管理页"
     engine = db.CFG.get("发布方式") or db.CFG.get("发布浏览器") or ""
-    if engine == "ChatCut" and which == "登录":
-        r = subprocess.run([sys.executable, str(DBPY), "chatcut", "connect", plat], cwd=str(ROOT), capture_output=True, text=True)
-        if True:
+    if engine == "ChatCut" or not engine:
+        if which == "登录":
+            r = subprocess.run([sys.executable, str(DBPY), "chatcut", "connect", plat], cwd=str(ROOT), capture_output=True, text=True, timeout=30)
+            _CONN_CACHE[0] = 0.0
+            invalidate_pub_cache()
             if r.returncode == 0:
                 return True, f"已在 ChatCut 中打开{plat}扫码连接窗"
+        elif not a.get("浏览器"):
+            target = str(a.get("id") or plat).strip()
+            ok, msg = open_chatcut_publish_page({"id": target, "页面": "manage"})
+            if ok:
+                return True, msg
     app = {"ego lite": "ego lite"}.get(db.CFG.get("发布浏览器") or "")
     if app and Path(f"/Applications/{app}.app").exists():
         subprocess.run(["open", "-a", app, url])
@@ -2439,6 +2604,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(404, {"错误": "封面未缓存"})
             if u.path == "/api/connectors":
                 return self._send(200, connectors_status(force=(q.get("refresh") == ["1"])))
+            if u.path == "/api/publish-tasks":
+                return self._send(200, publish_tasks_status(force=(q.get("refresh") == ["1"])))
             if u.path == "/file":
                 return self._file(q.get("path", [""])[0])
             if u.path == "/thumb":

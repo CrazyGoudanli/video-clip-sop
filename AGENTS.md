@@ -7,7 +7,7 @@
 ## 第一次启动（新机器部署）
 1. 若根目录没有 `配置.json`：参考 `配置.example.json` 每次问用户 1–2 个必要问题（驱动 AI、发布平台、成片时长、代理等），其余用默认值生成 `配置.json`（绝不写密钥/密码）。
 2. 环境检查并建目录、空数据库：`python3 框架/sop.py check --fix`（缺 `[AI]` 项直接安装；缺 `[用户]` 项如装 ChatCut/扫码登录用大白话引导并等待）。
-3. 跑全流程自检：`python3 框架/sop.py verify`，全部通过后提示用户把长录像放进 `资源/内容/待加工/`、运行 `python3 框架/server.py` 打开工作台。
+3. 运行 `python3 框架/sop.py verify`。通过后运行 `python3 框架/server.py` 打开工作台，引导用户点击左上角 **导入录像** 选文件，或把已录完的视频拖到这个按钮上。导入完成即可处理。也可以手动放进 `资源/内容/待加工/`，这种方式要等文件停止写入满 10 分钟，以免误剪正在录制的视频。
 
 ---
 
@@ -61,7 +61,7 @@ video-clip-sop/
 | 本地三维镜头 | `python3 框架/sop.py blender --version` 检测，`python3 框架/sop.py blender <场景.blend> <新镜头.mp4>` 在工作区内渲染 |
 | 导出 ChatCut 动效模板 | `python3 框架/sop.py export-templates <工作目录>`（释放 `packaging.jsx` / `quote.jsx` / `sub_caption.jsx` 等） |
 | 封面工具 | `python3 框架/sop.py covers prompt <vertical\|horizontal> ...`<br>`python3 框架/sop.py covers gen <工作目录> <提示词> [参考图...]`<br>`uv run --with pillow python3 框架/sop.py covers fallback <copy.json>` |
-| 排期与 ChatCut 0 积分发布 | `python3 框架/sop.py plan-slots`<br>`python3 框架/sop.py chatcut status` / `connect <平台>`<br>`python3 框架/sop.py chatcut publish <publish_id> [--dry-run]` |
+| 排期与 ChatCut 0 积分发布 | `python3 框架/sop.py plan-slots`<br>`python3 框架/sop.py chatcut status` / `connect <平台>`<br>`python3 框架/sop.py chatcut publish <publish_id> [--dry-run]`<br>`python3 框架/sop.py chatcut tasks [--sync]` / `inspect <ID>` / `open-page <ID>` / `confirm <ID>` |
 | 0 积分链接回填与数据采集 | `python3 框架/sop.py chatcut sync-metrics --refresh` |
 | 环境检查 / 全流程自检 | `python3 框架/sop.py check [--fix] [--connect-chatcut cursor\|pi]`<br>`python3 框架/sop.py verify` |
 | 自动监测与常驻服务 | `python3 框架/sop.py watch --once`<br>`python3 框架/sop.py autorun {install\|install-workbench\|uninstall\|status}` |
@@ -71,7 +71,7 @@ video-clip-sop/
 
 ## 四、各环节执行要点（一次只做 `sop.py next` 里的一个环节）
 
-做任何内容决策前先读：[标准/创作标准.md](标准/创作标准.md)、[标准/平台与复盘标准.md](标准/平台与复盘标准.md)、[标准/学习/我的偏好.md](标准/学习/我的偏好.md)。
+做内容决策前先读[创作标准](标准/创作标准.md)和[平台与复盘标准](标准/平台与复盘标准.md)。学习目录里有「我的偏好.md」时一并阅读。新项目还没有偏好或封面风格档案时，直接沿用项目标准和选定风格。
 
 工作台「流程与标准」按环节显示通用要求与对应的风格文件。「风格选择」可新建、学习、修改或删除风格。单片指定优先，未指定时跟随项目默认，类别为空时只用通用要求。改名保留文件内的风格标识。删除的标准移入 `标准/风格/.回收站/`，已开剪版本继续使用开剪时的标准。
 
@@ -96,6 +96,7 @@ video-clip-sop/
 
 ### 4-文案
 - 按《创作标准》为 `配置.发布平台` 生成 3 组冲突公式候选标题、简介、话题标签及 3 组两行封面字（`【】` 标金黄重点词）与图形道具，写入 `文案.json` 并调用 `sop.py add-pub 文案.json`。
+- 在 `publishes` 的每个平台条目中，`候选标题` 写成字符串数组，每项用 `序号|公式名|标题`，序号从 1 开始。例如 `["1|质问|初稿十分钟，为什么还加班？","2|场景钩子|下班前，初稿又被退回了","3|揭秘|改稿最耗时的一步藏在审批里"]`。`推荐` 填对应序号（如 `"1"`）。也兼容 `{"公式":"质问","标题":"初稿十分钟，为什么还加班？"}`，入库时按顺序编号。
 
 ### 5-封面
 - 两步流转：
@@ -106,7 +107,7 @@ video-clip-sop/
 - 每次只处理 1 条 `待发布` 记录：
   1. `python3 框架/sop.py plan-slots` 排定未来 2 小时～14 天内的定时档位（10:00 / 12:00 / 20:00，每平台每日 ≤2 条）。
   2. `python3 框架/sop.py chatcut publish <publish_id> --dry-run` 校验；通过后执行 `python3 框架/sop.py chatcut publish <publish_id>`。
-  3. 成功（退出码 0）脚本自动写 `已定时`；退出码 `30` 为 `半成功`，严禁重传；未登录或风控标 `需人工` 通知用户扫码。
+  3. 成功（退出码 0）脚本自动写 `已定时`；退出码 `30` 为 `半成功`，严禁重传；待确认页面或登录失效标 `需人工`，由工作台「处理队列 → 发布确认」实时对账原任务、预览实际页面画面或唤起 ChatCut 内置窗口完成确认。
 
 ### 7-数据复盘 & 8-偏好复盘
 - **7-数据复盘**：运行 `python3 框架/sop.py chatcut sync-metrics --refresh` 完成 0 积分链接回填与 24h / 72h / 7d 数据入库，按《平台与复盘标准》输出报告到 `资源/运行记录/运行状态/数据复盘/数据复盘_YYYY-MM-DD.md`。
